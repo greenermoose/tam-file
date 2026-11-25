@@ -115,7 +115,7 @@ and flicker-free three-pane terminal layout.
 
 - First-class Tamlinux ecosystem integration:
   - Seamless handoff to `tam-edit` (text/config), `tam-data` (CSV/TSV/JSON),
-    and `tam-mail` (attachments/Maildir).
+    and `tam-clif` (attachments/Maildir).
   - Lightweight built-in git status indicator and mount/unmount view without
     requiring a Lua plugin runtime.
 - Deliberate omissions from Yazi (see [ideas/yazi.md](ideas/yazi.md)): no Lua
