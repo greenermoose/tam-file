@@ -30,6 +30,6 @@ KEEPING IT TRUE
 IN THIS REPOSITORY
 
   yazi.md   data structures and algorithms observed in Yazi and how
-            tam-file plans to adapt them in C11/libtam (pure C11,
+            tam-file plans to adapt them in C17/libtam (pure C17,
             minimal dependencies, libtam-only linkage, and first-class
             Linux virtual console support)

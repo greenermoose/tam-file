@@ -48,7 +48,7 @@
 ### 1. Implementation Stack & Concurrency
 - **Yazi:** Multi-crate Rust workspace (`yazi-fm`, `yazi-core`,
   `yazi-scheduler`, `yazi-vfs`, etc.) using Tokio async runtime.
-- **tam-file:** Pure C11 + `libtam.a` (`tam_tty`, `tam_key`, `tam_uni`,
+- **tam-file:** Pure C17 + `libtam.a` (`tam_tty`, `tam_key`, `tam_uni`,
   `tam_fs_tree`, `tam_exec`, `tam_ini`) with a `poll()` event loop and
   lightweight worker pipes/threads.
 
@@ -71,7 +71,7 @@
 
 - **Embedded Lua Plugin System & Package Manager (`ya`):** Adds a scripting
   runtime, FFI surface (`yazi-binding`), and package-management complexity
-  that conflict with Tamlinux's zero-bloat C11 philosophy. Useful features
+  that conflict with Tamlinux's zero-bloat C17 philosophy. Useful features
   (like git status or mount info) will be built cleanly in C or via `tam_exec`.
 - **DDS (Data Distribution Service) Pub-Sub Architecture:** Cross-instance
   Lua pub-sub state syncing (`yazi-dds`) adds complexity not needed for a
