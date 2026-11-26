@@ -1,7 +1,7 @@
 # tam-file Roadmap
 
 This document outlines the architectural plan and phased roadmap for `tam-file`:
-a pure-C11 terminal file manager built on [`libtam`](https://github.com/greenermoose/libtam),
+a pure-C17 terminal file manager built on [`libtam`](https://github.com/greenermoose/libtam),
 starting as a ground-up rewrite of [Yazi](https://github.com/sxyazi/yazi) and
 then diverging to fit Tamlinux workflows.
 
@@ -11,7 +11,7 @@ then diverging to fit Tamlinux workflows.
 
 ## Architectural Principles
 
-1. **Pure C11 & `libtam` Only:**
+1. **Pure C17 & `libtam` Only:**
    - Static link against `libtam.a` (`tam_str`, `tam_fs`, `tam_fs_tree`,
      `tam_path`, `tam_exec`, `tam_ini`, `tam_tty`, `tam_key`, `tam_uni`).
    - Zero external library dependencies beyond POSIX libc.
@@ -50,7 +50,7 @@ then diverging to fit Tamlinux workflows.
 **Goal:** Establish the build system, sanitizer harness, INI configuration,
 and flicker-free three-pane terminal layout.
 
-- `Makefile` with strict C11 flags (`-std=c11 -Wall -Wextra -Werror`) and
+- `Makefile` with strict C17 flags (`-std=c17 -Wall -Wextra -Werror`) and
   `make test` under ASan/UBSan.
 - `tam_ini` configuration loading (`tam-file.ini`, `keymap.ini`, `theme.ini`)
   via `tam_xdg_path`.

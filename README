@@ -1,10 +1,10 @@
 TAM-FILE -- TERMINAL FILE MANAGER
 
-tam-file is a terminal file manager written in C11, depending only on the
+tam-file is a terminal file manager written in C17, depending only on the
 standard C libraries (POSIX libc) and libtam
 (https://github.com/greenermoose/libtam).
 
-It begins as a ground-up C11 rewrite of Yazi
+It begins as a ground-up C17 rewrite of Yazi
 (https://github.com/sxyazi/yazi) -- matching Yazi's fast, non-blocking
 three-pane Miller-column UX, async task model, and Vim-like ergonomics --
 before diverging to add Tamlinux-native features and omit unnecessary
@@ -20,7 +20,7 @@ Follows the tam-idol 0.2.0 standard
 
 DESIGN PHILOSOPHY
 
-- Pure C11 + libtam Only:
+- Pure C17 + libtam Only:
   Links statically against libtam.a (tam_str, tam_fs, tam_fs_tree,
   tam_path, tam_exec, tam_ini, tam_tty, tam_key, tam_uni). No Rust
   toolchain, no Lua runtime, no ncurses, and no heavy crate graph.
@@ -67,7 +67,7 @@ Configuration follows XDG conventions via tam_xdg_path:
 
 BUILD PREREQUISITES (PLANNED)
 
-- C11 compiler (gcc or clang)
+- C17 compiler (gcc or clang)
 - POSIX libc (glibc or musl) and GNU Make
 - libtam (libtam.a)
 
