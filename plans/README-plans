@@ -42,5 +42,9 @@ KEEPING PLANS CURRENT
 
 IN THIS REPOSITORY
 
-  ROADMAP.md defines Phases 0 to 5 (v0.1.0 to v1.0.0). No P<n> plan
-  files have been written yet; P1 will cover Phase 0 (v0.1.0).
+  P1-foundation.md                0.1.0: build, config, 3-pane shell
+  P2-browser-mvp.md               0.2.0: directory browser and opener MVP
+  P3-async-file-ops.md            0.3.0: selection, async tasks, fs ops
+  P4-previews-and-search.md       0.4.0: previews, search, bulk rename
+  P5-tabs-trash-chooser.md        0.5.0: tabs, trash, chooser, hints
+  P6-divergence-and-hardening.md  1.0.0: Tamlinux integration, hardening

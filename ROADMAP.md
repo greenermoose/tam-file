@@ -1,124 +1,77 @@
-# tam-file Roadmap
+# tam-file roadmap
 
-This document outlines the architectural plan and phased roadmap for `tam-file`:
-a pure-C17 terminal file manager built on [`libtam`](https://github.com/greenermoose/libtam),
-starting as a ground-up rewrite of [Yazi](https://github.com/sxyazi/yazi) and
-then diverging to fit Tamlinux workflows.
+`tam-file` is Tamlinux's pure-C17 terminal file manager built on
+`libtam`, inspired by Yazi and tailored for Tamlinux workflows across
+modern terminals and bare Linux consoles (`TERM=linux`).
 
-**Current status:** Initial repository setup. No implementation exists yet.
+- **Current version:** `0.0.0` (branch `dev`; planning only, no code yet)
+- **Progress:** 0 of 6 phases done (P1 next)
+- **Versioning:** Semantic versioning; pre-1.0 minor versions mark
+  phases, culminating in `1.0.0` for Tamlinux integration and hardening.
 
----
+## Phase summary
 
-## Architectural Principles
+| Phase | Versions | Goal | Plan | Status |
+| --- | --- | --- | --- | --- |
+| **P1** | 0.1.0 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P1-foundation.md](plans/P1-foundation.md) | Planned |
+| **P2** | 0.2.0 | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P2-browser-mvp.md](plans/P2-browser-mvp.md) | Planned |
+| **P3** | 0.3.0 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P3-async-file-ops.md](plans/P3-async-file-ops.md) | Planned |
+| **P4** | 0.4.0 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P4-previews-and-search.md](plans/P4-previews-and-search.md) | Planned |
+| **P5** | 0.5.0 | Multi-tab workspace, FreeDesktop Trash, `--chooser-file`, `which-key` overlay | [P5-tabs-trash-chooser.md](plans/P5-tabs-trash-chooser.md) | Planned |
+| **P6** | 1.0.0 | Tamlinux divergence (`tam-edit`/`tam-data`/`tam-clif` hooks, git/mount), 100k-entry hardening | [P6-divergence-and-hardening.md](plans/P6-divergence-and-hardening.md) | Planned |
 
-1. **Pure C17 & `libtam` Only:**
-   - Static link against `libtam.a` (`tam_str`, `tam_fs`, `tam_fs_tree`,
-     `tam_path`, `tam_exec`, `tam_ini`, `tam_tty`, `tam_key`, `tam_uni`).
-   - Zero external library dependencies beyond POSIX libc.
-2. **Non-Blocking UI & Worker Pool:**
-   - Adopt Yazi's core strength: directory reading, file operations, and
-     preview generation run off the main `tam_tty` event loop via `poll()`,
-     pipes, and/or POSIX worker threads so navigation is always fast.
-3. **Filesystem Safety via `tam_fs_tree`:**
-   - Use `tam_fs_walk`, `tam_fs_clone_or_copy` (reflink/extent sharing where
-     supported), `tam_fs_remove_tree` (never following symlinks or crossing
-     filesystems), and `tam_fs_write_atomic` for all mutations.
-4. **First-Class Linux VT & Modern Terminal Support:**
-   - Full usability on `TERM=linux` (8/16 colors, ASCII/CP437 fallback) as
-     well as modern graphical terminals (`foot`, synchronized frames,
-     Sixel/Kitty image preview passthrough when available).
+## Decided
 
----
+- **Pure C17 and `libtam` only:** static link against `libtam.a`, zero
+  external library dependencies beyond POSIX libc.
+- **Non-blocking UI and worker pool:** directory reads, file mutations,
+  and previews run off the main `tam_tty` event loop.
+- **Filesystem safety via `tam_fs_tree`:** reflink/extent sharing where
+  supported, never following symlinks or crossing filesystems on delete,
+  atomic writes.
+- **First-class Linux VT and modern terminal support:** usable on
+  `TERM=linux` and modern Wayland terminals alike.
 
-## Release Versioning Plan
+## Phases and milestones
 
-`tam-file` follows [Semantic Versioning (SemVer 2.0.0)](https://semver.org/):
+### Phase P1: Foundation and three-pane compositor (0.1.0) — [P1-foundation.md](plans/P1-foundation.md)
 
-| Version | Phase | Milestone Scope | Status |
-| :--- | :--- | :--- | :--- |
-| **`v0.1.0`** | **Phase 0** | Repo skeleton, Makefile, ASan/UBSan tests, `tam_tty` 3-pane Miller-column shell | Planned |
-| **`v0.2.0`** | **Phase 1** | Directory scanner, sorting/filtering, Vim navigation, opener & `--cwd-file` (**MVP**) | Planned |
-| **`v0.3.0`** | **Phase 2** | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` copy/move/delete | Planned |
-| **`v0.4.0`** | **Phase 3** | Previewer pipeline (dir/text/archive/image), `fd`/`rg`/`fzf`/`zoxide`, bulk rename | Planned |
-| **`v0.5.0`** | **Phase 4** | Multi-tab workspace, visual mode, trash, `--chooser-file`, `keymap.ini` & `theme.ini` | Planned |
-| **`v1.0.0`** | **Phase 5** | Tamlinux divergence: `tam-edit`/`tam-data` hooks, git/mount status, hardening | Planned |
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan tests, `tam_ini` config, `tam_tty` 3-pane Miller-column shell | Planned |
 
----
+### Phase P2: Directory browser and navigation MVP (0.2.0) — [P2-browser-mvp.md](plans/P2-browser-mvp.md)
 
-## Phase 0: Foundation & Three-Pane Compositor (v0.1.0)
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.2.0** | Incremental directory scanner, sorting/filtering, navigation, file opener rules, `--cwd-file` | Planned |
 
-**Goal:** Establish the build system, sanitizer harness, INI configuration,
-and flicker-free three-pane terminal layout.
+### Phase P3: Async file operations and task scheduler (0.3.0) — [P3-async-file-ops.md](plans/P3-async-file-ops.md)
 
-- `Makefile` with strict C17 flags (`-std=c17 -Wall -Wextra -Werror`) and
-  `make test` under ASan/UBSan.
-- `tam_ini` configuration loading (`tam-file.ini`, `keymap.ini`, `theme.ini`)
-  via `tam_xdg_path`.
-- Three-pane Miller-column compositor built on `tam_tty`, `tam_key`, and
-  `tam_uni` (parent pane, current directory pane, preview pane, plus top tab
-  bar and bottom status/prompt bar).
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.0** | Selection and yank/cut registers, background task scheduler/overlay, `tam_fs_tree` copy/move/delete | Planned |
 
-## Phase 1: Directory Browser & Navigation MVP (v0.2.0)
+### Phase P4: Previews, external search, and bulk rename (0.4.0) — [P4-previews-and-search.md](plans/P4-previews-and-search.md)
 
-**Goal:** Fast, daily-usable directory browsing and file opening.
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.4.0** | Cancellable preview pane (dir/text/archive/image), `fzf`/`zoxide`/`fd`/`rg` hooks, atomic bulk rename | Planned |
 
-- Incremental/streaming directory loading with `stat`/`lstat` metadata (size,
-  permissions, mtime, symlink targets) and sorting (natural, alphabetical,
-  size, mtime, extension, dirs-first).
-- Vim navigation (`h`/`j`/`k`/`l`, `gg`/`G`, `Ctrl+u`/`Ctrl+d`, `~` home,
-  `-` previous dir), incremental filter (`f`), and find (`/`, `?`, `n`, `N`).
-- File opener rules via `tam_exec` (MIME/extension dispatch) and
-  `--cwd-file` for seamless shell `cd`-on-exit integration.
+### Phase P5: Multi-tab, trash, chooser, and customization (0.5.0) — [P5-tabs-trash-chooser.md](plans/P5-tabs-trash-chooser.md)
 
-## Phase 2: Async File Operations & Task Scheduler (v0.3.0)
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.5.0** | Multi-tab workspace, FreeDesktop Trash, `--chooser-file` picker mode, prefix hint overlay | Planned |
 
-**Goal:** Safe, non-blocking file manipulation with live progress tracking.
+### Phase P6: Tamlinux divergence and v1.0.0 hardening (1.0.0) — [P6-divergence-and-hardening.md](plans/P6-divergence-and-hardening.md)
 
-- Selection model (`Space` toggle, `v` visual range, `Ctrl+a` select all,
-  `Ctrl+r` invert) and cross-directory yank/cut registers (`y`/`x`/`p`/`P`).
-- Background task scheduler (worker queue + `poll()` pipe notifications)
-  with a task manager overlay (`w`) showing progress, cancellation, and errors.
-- File mutations powered by `tam_fs_tree`: `tam_fs_clone_or_copy`, `rename`,
-  `tam_fs_remove_tree`, `mkdir` (`a`), `chmod`, and symlink creation.
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **1.0.0** | `tam-edit`/`tam-data`/`tam-clif` handoff, built-in git/mount status, 100k-entry stress/fuzz/benchmarks | Planned |
 
-## Phase 3: Previews, External Search & Bulk Rename (v0.4.0)
+## How a milestone is done
 
-**Goal:** Rich file inspection and power-user search/rename workflows.
-
-- Scrollable preview pane (`J`/`K`) with caching and cancellation on rapid
-  cursor movement:
-  - Directory listing preview
-  - UTF-8 / binary-safe text preview (with optional external highlighter via
-    `tam_exec`)
-  - Archive/PDF/media metadata & text previews via external CLI tools
-  - Optional Sixel/Kitty/Chafa image preview when supported by the terminal
-- External tool integration via `tam_exec`: `fzf` jump, `zoxide` jump,
-  `fd` file search, `rg` content search.
-- Bulk rename (`r` on multiple selected files) opening paths in `$EDITOR`
-  (`tam-edit`) and validating/applying renames atomically.
-
-## Phase 4: Multi-Tab, Trash, Chooser & Customization (v0.5.0)
-
-**Goal:** Complete core Yazi feature parity for daily use.
-
-- Multi-tab workspace (`t`, `1`-`9`, `[`/`]`, `Ctrl+c` close tab).
-- FreeDesktop Trash support (`~/.local/share/Trash`) alongside permanent
-  delete (`D`).
-- `--chooser-file` mode for `xdg-desktop-portal` / `tam_portal` / CLI picker
-  integration.
-- `which-key` style popup hint overlay on multi-key prefixes (`g`, `c`, `d`,
-  `z`).
-
-## Phase 5: Tamlinux Divergence & v1.0.0 Hardening (v1.0.0)
-
-**Goal:** Move beyond a pure Yazi clone to tailor `tam-file` for Tamlinux.
-
-- First-class Tamlinux ecosystem integration:
-  - Seamless handoff to `tam-edit` (text/config), `tam-data` (CSV/TSV/JSON),
-    and `tam-clif` (attachments/Maildir).
-  - Lightweight built-in git status indicator and mount/unmount view without
-    requiring a Lua plugin runtime.
-- Deliberate omissions from Yazi (see [ideas/yazi.md](ideas/yazi.md)): no Lua
-  plugin engine/package manager, no DDS pub-sub server, and no Windows code.
-- Stress testing on 100k-entry directories, ASan/UBSan fuzzing, and published
-  cold-start / RSS benchmarks.
+A milestone is done when its acceptance checks in the phase plan pass and
+Fred has tried the build. When a milestone lands, bump `VERSION`, update
+the phase plan's status, and update this roadmap in the same change.
