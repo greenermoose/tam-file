@@ -1,6 +1,9 @@
 # Yazi Architecture & `tam-file` Adaptation Notes
 
-`tam-file` is currently in pre-`v0.1.0` planning (`ROADMAP.md`), with no C source files yet. This document records the verified data structures and algorithms of **Yazi** (`/home/fred/Code/yazi`, tracked in `ideas/yazi.md`) and how `tam-file` plans to adapt them to pure C17 + `libtam.a`.
+`tam-file` is in planning for `v0.1.0` (`ROADMAP.md`). This document
+records the data structures and algorithms of **Yazi** (tracked in
+`ideas/yazi.md` and pulled by `tools/pull-references`) and how
+`tam-file` plans to adapt them to pure C17 + `libtam.a`.
 
 ---
 

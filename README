@@ -14,7 +14,7 @@ Status: Planning & initial repository setup (pre-v0.1.0). No C source files
 have been written yet; see ROADMAP.md for the phased design and
 implementation plan.
 
-Follows the tam-idol 1.3.0 standard
+Follows the tam-idol 1.5.0 standard
 (https://github.com/greenermoose/tam-idol).
 
 
@@ -35,9 +35,10 @@ DESIGN PHILOSOPHY
   tam_exec so large copies, previews, and searches never freeze the UI.
 
 - Clone First, Then Diverge:
-  Phase 0-4 establish core parity with Yazi's daily-driver file manager
-  workflow; Phase 5+ diverge to tailor tam-file for Tamlinux (tight
-  tam-edit/tam-data/tam_portal integration and focused C-only extensibility).
+  PH01-PH05 establish core parity with Yazi's daily-driver file
+  manager workflow; PH06 diverges to tailor tam-file for Tamlinux
+  (tight tam-edit/tam-data/tam_portal integration and focused
+  C-only extensibility).
 
 
 CORE FEATURES (PLANNED)
@@ -72,12 +73,13 @@ BUILD PREREQUISITES (PLANNED)
 - libtam (libtam.a)
 
 See ROADMAP.md for the milestone breakdown from v0.1.0 to v1.0.0 and
-ideas/yazi.md for architectural notes from Yazi.
+ideas/yazi.md plus arch/yazi-evaluation.md for notes from Yazi.
 
 
 WHERE THINGS ARE
 
   ideas/           ideas from other file managers (yazi first)
+  keys/            tam-file bindings and the shared standard
   arch/            architecture: data structures, algorithms,
                    evaluations
   plans/           one plan per work phase (P1, P2, ...)

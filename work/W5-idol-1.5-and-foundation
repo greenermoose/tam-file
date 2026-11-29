@@ -1,0 +1,34 @@
+W5 TAM-IDOL 1.5.0 AND THE 0.1.0 FOUNDATION
+
+Date: 2026-11-28
+AI harness: opencode 2.2.5
+AI model: big-pickle
+Commits: the commits that add this record and the 0.1.0 code
+
+GUIDANCE
+
+  Fred: "Bring the tam-file repo up to the tam-idol 1.5.0 standard.
+  Then do the first work slice of tam-file."
+  Fred: "Make it so."
+
+DONE
+
+  - Converted ROADMAP.md to phases PH01-PH06 and plans P01-P06, with
+    the standard status values and plan links. Renamed the six plans
+    and added a Phase line to each; plans/README-plans now carries
+    tam-idol's current preamble.
+  - README now says tam-idol 1.5.0 and names keys/; added keys/ with
+    the shared-standard link and the bindings for PH01 and later.
+  - ideas/yazi.md now gives each idea an adopt/consider/reject verdict;
+    arch/yazi.md became arch/yazi-evaluation.md and lost an absolute
+    home-directory path.
+  - idol-check passes with PHxx phase headings.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - First work slice is PH01 (0.1.0): build, strict config, and the
+    three-pane shell. See plans/P01-foundation.md and WHATNOW.

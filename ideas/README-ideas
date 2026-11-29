@@ -51,8 +51,8 @@ HOW DEEP THESE NOTES GO
 
 IN THIS REPOSITORY
 
-  yazi.md   ideas we borrow, adapt, and avoid from Yazi (pure C17,
-            minimal dependencies, libtam-only linkage, and first-class
-            Linux virtual console support)
+  yazi.md   ideas from Yazi, each with a verdict (pure C17, minimal
+            dependencies, libtam-only linkage, and first-class Linux
+            virtual console support)
 
   sources lists yazi; pull with tools/pull-references.

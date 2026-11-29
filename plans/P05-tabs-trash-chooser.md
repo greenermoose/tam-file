@@ -1,5 +1,6 @@
-# P5: Multi-tab, trash, chooser, and customization
+# P05: Multi-tab, trash, chooser, and customization
 
+- **Phase:** PH05
 - **Status:** not started (target version 0.5.0)
 - **Versions:** 0.5.0
 

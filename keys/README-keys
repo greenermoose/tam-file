@@ -1,0 +1,10 @@
+KEYBINDINGS
+
+This folder holds the keybindings of tam-file, following the Tamlinux
+keybinding standard in tam-idol/keys/keybindings.md. It covers key
+ownership, common actions, and console fallbacks.
+
+IN THIS REPOSITORY
+
+  keybindings.md   tam-file keybindings, with links to the shared
+                   Tamlinux standard

@@ -1,5 +1,6 @@
-# P3: Async file operations and task scheduler
+# P03: Async file operations and task scheduler
 
+- **Phase:** PH03
 - **Status:** not started (target version 0.3.0)
 - **Versions:** 0.3.0
 

@@ -3,43 +3,42 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-26, with W4
+Updated: 2026-11-28, with W5
 
 
 STATE
 
   Version 0.0.0 on branch dev: planning only, no code. README and
-  ROADMAP.md describe a pure C11 terminal file manager on libtam,
-  inspired by Yazi; ideas/yazi.md and arch/yazi.md hold what was
-  learned from Yazi. The repository follows the tam-idol 0.2.0 standard
-  (W2). The ROADMAP reference now names the renamed tam-clif
-  repository (W3).
+  ROADMAP.md describe a pure C17 terminal file manager on libtam,
+  inspired by Yazi. The repository follows the tam-idol 1.5.0 standard:
+  phases PH01-PH06 link to plans P01-P06, and keys/ documents bindings.
+  ideas/yazi.md records verdicts; arch/yazi-evaluation.md holds the
+  observed Yazi structures.
 
 
 NEXT
 
-  1. Write plans/P1-foundation.md from ROADMAP.md's Phase 0 (0.1.0):
-     the Makefile with strict C11 flags and make test under ASan and
-     UBSan, the INI configuration loader (tam_ini, tam_xdg_path), and
-     the three-pane Miller-column compositor on tam_tty, tam_key and
-     tam_uni. Follow plans/README-plans for what a plan holds; list its
-     open points for Fred. Done when Fred has read it.
-  2. Then the 0.1.0 skeleton: Makefile, src/, tests/, with
-     tam-file --version printing VERSION. Bump VERSION in the first
-     code commit.
-  3. Before acting on Yazi ideas in code, run tools/pull-references to
-     clone Yazi and check the notes against its source.
+  1. Build PH01 (0.1.0) from plans/P01-foundation.md: Makefile with
+     strict C17 flags and make test under ASan/UBSan, strict tam_ini
+     config for tam-file.ini/keymap.ini/theme.ini, and the three-pane
+     Miller-column shell on tam_tty/tam_key/tam_uni. Check Yazi notes
+     against the local clone before using them in code. Done when
+     make, make test and make sanitize pass and Fred has tried it.
+  2. Bump VERSION to 0.1.0 in the code commit, set P01 and PH01 to
+     in progress, and keep this file and W5 current.
+  3. Do not read real directories yet: PH02 owns the scanner and
+     navigation. PH01 panes are labelled placeholders.
 
 
 WAITING FOR FRED
 
-  - Nothing.
+  - A build of 0.1.0 to try.
 
 
 WATCH OUT
 
-  - ROADMAP.md numbers its phases from 0 (Phase 0 is 0.1.0); plans
-    count from P1, so P1 is Phase 0.
+  - Default keys follow tam-idol/keys/keybindings.md, not a built-in
+    vi mode; Vim chords may be a user keymap in PH05.
   - Every code change bumps VERSION in the same commit.
   - Public repository: never include local home-directory paths,
     session IDs or private repository references.

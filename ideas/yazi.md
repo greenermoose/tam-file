@@ -1,83 +1,53 @@
 # Ideas from Yazi
 
-## Overview
+## What it is
 
-- **What it is:** A terminal file manager based on non-blocking async I/O,
-  featuring a three-pane Miller-column layout, task scheduler, previews,
-  multi-tab workspace, and external tool integrations.
-- **Developers:** Created and maintained by `sxyazi` and contributors.
-- **License:** MIT License.
-- **Language:** Rust (with an embedded Lua plugin runtime).
-- **Source Code:** <https://github.com/sxyazi/yazi>.
+A terminal file manager built in Rust with an embedded Lua runtime. It is
+MIT licensed, maintained by `sxyazi` and contributors, and known for a
+non-blocking three-pane Miller-column layout, a task scheduler,
+cancellable previews, tabs, and external tool integration. Source:
+<https://github.com/sxyazi/yazi>. A local clone is listed in `sources`.
 
----
+## Ideas worth taking
 
-## Ideas We Borrow
+- **Three-pane Miller columns** (parent, current, preview) — adopt
+  (P01, 0.1.0). The layout works on a 24-row Linux console as well as a
+  large graphical terminal; ratio limits are checked in tests.
+- **Non-blocking file operations** — adopt (P03, 0.3.0). Directory reads,
+  copies and deletes move off the `tam_tty` loop to workers; progress
+  stays in a task overlay. `tam_fs_tree` supplies the safe primitives.
+- **Cancellable, cached previews** — adopt (P04, 0.4.0). A stale preview
+  job is dropped when the cursor moves; text and directories render
+  natively, and optional external renderers run through `tam_exec`.
+- **Bulk rename and shell integration** — adopt (P04-P05, 0.4.0-0.5.0).
+  Validate the whole rename set before applying it; `--cwd-file` and
+  `--chooser-file` keep the shell and picker workflows simple.
+- **Delegation to focused tools** — adopt (P04, 0.4.0). `fd`, `rg`,
+  `fzf` and `zoxide` do their own jobs well; tam-file calls them rather
+  than rebuilding them, with text fallbacks when they are absent.
+- **Plain INI configuration** — adopt (P01, 0.1.0). `tam-file.ini`,
+  `keymap.ini` and `theme.ini` via `tam_ini` replace Yazi's TOML files
+  and keep one configuration style across Tamlinux.
 
-### 1. Three-Pane Miller-Column UX & Vim Ergonomics
-- Parent / Current / Preview three-pane layout with clean visual hierarchy.
-- Intuitive Vim-like bindings (`h`/`j`/`k`/`l`, `gg`/`G`, `Space` select,
-  `v` visual mode, `y`/`x`/`p` yank/cut/paste, `/` find, `f` filter) plus
-  `which-key` prefix hints (`g`, `c`, `d`, `z`).
+## Things to avoid
 
-### 2. Non-Blocking Async Task Scheduler
-- Never blocking the UI on slow directory reads, large file copies/deletes,
-  or preview generation.
-- Dedicated task manager overlay (`w`) showing active/queued tasks, progress,
-  and cancellation.
+- **Embedded Lua plugins and a package manager (`ya`)** — reject. A
+  scripting runtime and FFI surface conflict with a small C17 binary;
+  Tamlinux integrations get explicit C code or external commands.
+- **DDS pub-sub syncing between instances** — reject. A single-instance
+  local file manager has no use for it.
+- **Built-in SFTP and pluggable VFS** — reject. Remote filesystems
+  belong at the OS layer (FUSE, sshfs) or in external tools.
+- **Windows and cross-platform support** — reject. tam-file targets
+  Linux and POSIX, including the bare virtual console.
+- **Vim chords as the built-in default map** — reject as a built-in mode.
+  tam-idol owns one standard key map; user-supplied keymap.ini may add
+  Vim chords later (P05), but no default mode switches between maps.
 
-### 3. Pre-Loading & Cancellable Previews
-- Cancelling stale preview jobs immediately when the user scrolls rapidly
-  through a directory.
-- Scrollable preview pane (`J`/`K`) supporting directories, text, archives,
-  and external renderers.
+## Where to look
 
-### 4. Bulk Rename via `$EDITOR` & Shell Integration
-- Selecting multiple files and editing their names in `$EDITOR` (`tam-edit`),
-  applying validated renames cleanly.
-- `--cwd-file` for `cd`-on-exit and `--chooser-file` for file-picker mode.
-
-### 5. External Tool Composition
-- Delegating specialized search/jump tasks to `fd`, `ripgrep`, `fzf`, and
-  `zoxide` rather than reimplementing them poorly.
-
----
-
-## Ideas We Adapt
-
-### 1. Implementation Stack & Concurrency
-- **Yazi:** Multi-crate Rust workspace (`yazi-fm`, `yazi-core`,
-  `yazi-scheduler`, `yazi-vfs`, etc.) using Tokio async runtime.
-- **tam-file:** Pure C17 + `libtam.a` (`tam_tty`, `tam_key`, `tam_uni`,
-  `tam_fs_tree`, `tam_exec`, `tam_ini`) with a `poll()` event loop and
-  lightweight worker pipes/threads.
-
-### 2. Previews & Code Highlighting
-- **Yazi:** Links Rust image decoders (`image`), syntax highlighting crates,
-  and multiple image protocols directly into the binary.
-- **tam-file:** Keeps the binary small and `libc` + `libtam`-only by
-  rendering text/directory previews natively and delegating syntax/PDF/image
-  previews via `tam_exec` to optional external tools (`chafa`, `pdftotext`,
-  etc.), with clean fallback on `TERM=linux`.
-
-### 3. Configuration
-- **Yazi:** Uses TOML (`yazi.toml`, `keymap.toml`, `theme.toml`).
-- **tam-file:** Uses `tam_ini` (`tam-file.ini`, `keymap.ini`, `theme.ini`)
-  for consistency across all Tamlinux tools.
-
----
-
-## Ideas We Avoid
-
-- **Embedded Lua Plugin System & Package Manager (`ya`):** Adds a scripting
-  runtime, FFI surface (`yazi-binding`), and package-management complexity
-  that conflict with Tamlinux's zero-bloat C17 philosophy. Useful features
-  (like git status or mount info) will be built cleanly in C or via `tam_exec`.
-- **DDS (Data Distribution Service) Pub-Sub Architecture:** Cross-instance
-  Lua pub-sub state syncing (`yazi-dds`) adds complexity not needed for a
-  lean single-instance file manager.
-- **Built-In SFTP / VFS Stack (`yazi-sftp`, `yazi-vfs`):** Remote filesystems
-  are better handled at the OS/VFS layer (e.g., FUSE/sshfs) or external CLI
-  tools than by embedding an SSH/SFTP library in the file manager.
-- **Cross-Platform Windows Support:** Unnecessary complexity; `tam-file`
-  targets Linux/POSIX only, with first-class `TERM=linux` VT support.
+- `arch/yazi-evaluation.md` records the observed structures and
+  algorithms: scheduler, entries and folders, preview locks and key
+  routing. `tools/pull-references` updates the clone. These are starter
+  notes checked against the source before acting on an idea; the review
+  is recorded in `work/`.

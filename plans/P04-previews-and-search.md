@@ -1,5 +1,6 @@
-# P4: Previews, external search, and bulk rename
+# P04: Previews, external search, and bulk rename
 
+- **Phase:** PH04
 - **Status:** not started (target version 0.4.0)
 - **Versions:** 0.4.0
 
