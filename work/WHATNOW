@@ -3,31 +3,28 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-28, with W5
+Updated: 2026-11-28, with the 0.1.0 foundation code
 
 
 STATE
 
-  Version 0.0.0 on branch dev: planning only, no code. README and
-  ROADMAP.md describe a pure C17 terminal file manager on libtam,
-  inspired by Yazi. The repository follows the tam-idol 1.5.0 standard:
-  phases PH01-PH06 link to plans P01-P06, and keys/ documents bindings.
-  ideas/yazi.md records verdicts; arch/yazi-evaluation.md holds the
-  observed Yazi structures.
+  Version 0.1.0 on branch dev. The repository follows the tam-idol
+  1.5.0 standard: phases PH01-PH06 link to plans P01-P06, and keys/
+  documents bindings. The pure C17 build, strict INI config and
+  three-pane placeholder shell are in place. make, make test and
+  make sanitize pass; idol-check passes. PH01 is in progress, not done.
 
 
 NEXT
 
-  1. Build PH01 (0.1.0) from plans/P01-foundation.md: Makefile with
-     strict C17 flags and make test under ASan/UBSan, strict tam_ini
-     config for tam-file.ini/keymap.ini/theme.ini, and the three-pane
-     Miller-column shell on tam_tty/tam_key/tam_uni. Check Yazi notes
-     against the local clone before using them in code. Done when
-     make, make test and make sanitize pass and Fred has tried it.
-  2. Bump VERSION to 0.1.0 in the code commit, set P01 and PH01 to
-     in progress, and keep this file and W5 current.
-  3. Do not read real directories yet: PH02 owns the scanner and
-     navigation. PH01 panes are labelled placeholders.
+  1. Fred tries the build: make, make test, make sanitize, then
+     build/tam-file --config-dir sandbox. Up/Down move the cursor,
+     Left/Right step between panes, and Ctrl+Q quits.
+  2. If Fred accepts it, mark PH01 and version 0.1.0 Done in P01 and
+     ROADMAP.md. Do not mark it done before his trial.
+  3. Start PH02 (0.2.0) from plans/P02-browser-mvp.md: real directory
+     scanning, sorting/filtering, navigation and the opener. Keep the
+     layout, config and key rules from PH01.
 
 
 WAITING FOR FRED
@@ -40,5 +37,6 @@ WATCH OUT
   - Default keys follow tam-idol/keys/keybindings.md, not a built-in
     vi mode; Vim chords may be a user keymap in PH05.
   - Every code change bumps VERSION in the same commit.
+  - Panes are placeholders in 0.1.0: do not read real directories here.
   - Public repository: never include local home-directory paths,
     session IDs or private repository references.

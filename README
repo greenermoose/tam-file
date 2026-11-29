@@ -6,13 +6,14 @@ standard C libraries (POSIX libc) and libtam
 
 It begins as a ground-up C17 rewrite of Yazi
 (https://github.com/sxyazi/yazi) -- matching Yazi's fast, non-blocking
-three-pane Miller-column UX, async task model, and Vim-like ergonomics --
-before diverging to add Tamlinux-native features and omit unnecessary
-complexity.
+three-pane Miller-column UX and async task model while following the
+shared Tamlinux key map -- before diverging to add Tamlinux-native
+features and omit unnecessary complexity.
 
-Status: Planning & initial repository setup (pre-v0.1.0). No C source files
-have been written yet; see ROADMAP.md for the phased design and
-implementation plan.
+Status: 0.1.0 foundation on branch dev. The strict INI config and the
+three-pane shell work; panes currently hold numbered placeholders.
+Directory reading, opening and file operations come in later versions;
+see ROADMAP.md for the phased design and implementation plan.
 
 Follows the tam-idol 1.5.0 standard
 (https://github.com/greenermoose/tam-idol).
@@ -45,9 +46,9 @@ CORE FEATURES (PLANNED)
 
 - Three-pane Miller-column layout (parent / current / preview) with
   configurable column ratios and multi-tab support.
-- Vim-like navigation (h/j/k/l, gg/G, Ctrl+u/Ctrl+d), visual/multi-select
-  mode, cross-directory yank/cut/paste, bulk rename via $EDITOR (tam-edit),
-  and trash/permanent delete.
+- Shared Tamlinux navigation keys, with optional Vim-style user keymaps;
+  visual/multi-select mode, cross-directory yank/cut/paste, bulk rename
+  via $EDITOR (tam-edit), and trash/permanent delete.
 - Non-blocking background task scheduler with live progress indicator
   (copy, move, delete, chmod, archive).
 - Scrollable text, directory, archive, and media previews (delegating
@@ -61,18 +62,26 @@ PLANNED CONFIGURATION & PATHS
 
 Configuration follows XDG conventions via tam_xdg_path:
 
-  $XDG_CONFIG_HOME/tamlinux/tam-file/tam-file.ini   UI, previewers, openers
-  $XDG_CONFIG_HOME/tamlinux/tam-file/keymap.ini     Modal keybindings
-  $XDG_CONFIG_HOME/tamlinux/tam-file/theme.ini      Colors and icons/ASCII
+  $XDG_CONFIG_HOME/tamlinux/tam-file/tam-file.ini   UI and layout
+  $XDG_CONFIG_HOME/tamlinux/tam-file/keymap.ini     Shared-standard bindings
+  $XDG_CONFIG_HOME/tamlinux/tam-file/theme.ini      Borders and highlight
+
+`--config-dir DIR` loads all three files from DIR; `-c FILE` overrides
+just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 
 
-BUILD PREREQUISITES (PLANNED)
+BUILD AND TRY
 
-- C17 compiler (gcc or clang)
-- POSIX libc (glibc or musl) and GNU Make
-- libtam (libtam.a)
+Prerequisites: a C17 compiler, POSIX libc, GNU Make and libtam (libtam.a,
+0.15.0 or later). From this repository:
 
-See ROADMAP.md for the milestone breakdown from v0.1.0 to v1.0.0 and
+  make
+  make test
+  make sanitize
+  build/tam-file --config-dir sandbox
+
+Use Ctrl+Q to leave the shell. See ROADMAP.md for the milestone breakdown
+from v0.1.0 to v1.0.0, arch/compositor.md for the PH01 layout, and
 ideas/yazi.md plus arch/yazi-evaluation.md for notes from Yazi.
 
 
@@ -82,7 +91,11 @@ WHERE THINGS ARE
   keys/            tam-file bindings and the shared standard
   arch/            architecture: data structures, algorithms,
                    evaluations
-  plans/           one plan per work phase (P1, P2, ...)
+  Makefile         strict C17 build, tests and sanitizers
+  src/             C sources: config, layout, ui and main
+  tests/           C unit tests and the CLI test script
+  sandbox/         example INI files for trying the shell
+  plans/           one plan per work phase (P01, P02, ...)
   bugs/            one record per bug (B1, B2, ...)
   reviews/         one record per review (R1, R2, ...)
   work/            WHATNOW (read it first: what is next) and one record

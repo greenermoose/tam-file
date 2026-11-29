@@ -3,7 +3,7 @@ W5 TAM-IDOL 1.5.0 AND THE 0.1.0 FOUNDATION
 Date: 2026-11-28
 AI harness: opencode 2.2.5
 AI model: big-pickle
-Commits: the commits that add this record and the 0.1.0 code
+Commits: 4ce1362 (standard) and this commit (0.1.0 foundation)
 
 GUIDANCE
 
@@ -22,7 +22,20 @@ DONE
   - ideas/yazi.md now gives each idea an adopt/consider/reject verdict;
     arch/yazi.md became arch/yazi-evaluation.md and lost an absolute
     home-directory path.
-  - idol-check passes with PHxx phase headings.
+  - Added Makefile, src/config.c/.h, src/layout.c/.h, src/ui.c/.h and
+    src/main.c. VERSION is 0.1.0. Strict C17 flags are
+    -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla.
+  - Configuration is strict for tam-file.ini, keymap.ini and theme.ini.
+    Unknown sections/keys/actions, repeats, bad values, a key outside a
+    section and duplicate key bindings are refused with line numbers.
+  - The three-pane shell uses tam_tty frames, tam_key decoding and
+    tam_uni clipping; panes are placeholders because PH02 owns scanning.
+    The default keys follow the shared Tamlinux standard.
+  - make, make test and make sanitize pass. tests/cli.sh checks
+    --version, --help, a piped Ctrl+Q quit, a strict config error and
+    readelf showing libc only. idol-check passes.
+  - Added sandbox INI examples and arch/compositor.md; README, ROADMAP
+    and P01 now describe the code and keep PH01 in progress.
 
 FAILED
 
@@ -30,5 +43,6 @@ FAILED
 
 HANDOFF
 
-  - First work slice is PH01 (0.1.0): build, strict config, and the
-    three-pane shell. See plans/P01-foundation.md and WHATNOW.
+  - PH01 is in progress, not done: Fred has not tried the build yet.
+    Try make, make test, make sanitize and
+    build/tam-file --config-dir sandbox, then use Ctrl+Q to leave.

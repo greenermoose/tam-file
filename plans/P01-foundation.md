@@ -1,7 +1,7 @@
 # P01: Foundation and three-pane compositor
 
 - **Phase:** PH01
-- **Status:** not started (target version 0.1.0)
+- **Status:** in progress (version 0.1.0; awaiting Fred's trial)
 - **Versions:** 0.1.0
 
 ## Goal
@@ -33,6 +33,12 @@ flicker-free three-pane Miller-column terminal layout.
 
 - Layout fidelity on `TERM=linux` vs graphical terminals; test both early.
 
+## Decided
+
+- **Default keymap (2026-11-28):** the built-in keys follow
+  `tam-idol/keys/keybindings.md`. There is no built-in vi mode; Vim
+  chords may be a user keymap in PH05. See `keys/keybindings.md`.
+
 ## Open points
 
-- Confirm default keymap alignment with `tam-idol/keys/keybindings.md`.
+- None.

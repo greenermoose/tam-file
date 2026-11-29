@@ -4,8 +4,8 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.0.0` (branch `dev`; planning only, no code yet)
-- **Progress:** 0 of 6 phases done (PH01 next)
+- **Current version:** `0.1.0` (branch `dev`; foundation code, awaiting a trial)
+- **Progress:** 0 of 6 phases done (PH01 in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
 
@@ -13,7 +13,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **PH01** | 0.1.0 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P01-foundation.md](plans/P01-foundation.md) | Planned |
+| **PH01** | 0.1.0 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P01-foundation.md](plans/P01-foundation.md) | In progress |
 | **PH02** | 0.2.0 | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P02-browser-mvp.md](plans/P02-browser-mvp.md) | Planned |
 | **PH03** | 0.3.0 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P03-async-file-ops.md](plans/P03-async-file-ops.md) | Planned |
 | **PH04** | 0.4.0 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P04-previews-and-search.md](plans/P04-previews-and-search.md) | Planned |
@@ -41,7 +41,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan tests, `tam_ini` config, `tam_tty` 3-pane Miller-column shell | Planned |
+| **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan tests, `tam_ini` config, `tam_tty` 3-pane Miller-column shell | In progress |
 
 ### Phase PH02: Directory browser and navigation MVP (0.2.0) — [P02-browser-mvp.md](plans/P02-browser-mvp.md)
 
