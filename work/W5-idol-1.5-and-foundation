@@ -10,6 +10,7 @@ GUIDANCE
   Fred: "Bring the tam-file repo up to the tam-idol 1.5.0 standard.
   Then do the first work slice of tam-file."
   Fred: "Make it so."
+  Fred: "Tried it. Worked."
 
 DONE
 
@@ -35,7 +36,9 @@ DONE
     --version, --help, a piped Ctrl+Q quit, a strict config error and
     readelf showing libc only. idol-check passes.
   - Added sandbox INI examples and arch/compositor.md; README, ROADMAP
-    and P01 now describe the code and keep PH01 in progress.
+    and P01 first described the code with PH01 in progress.
+  - Fred tried the build and said it worked. PH01 and version 0.1.0 are
+    now marked Done; the next slice is PH02.
 
 FAILED
 
@@ -43,6 +46,6 @@ FAILED
 
 HANDOFF
 
-  - PH01 is in progress, not done: Fred has not tried the build yet.
-    Try make, make test, make sanitize and
-    build/tam-file --config-dir sandbox, then use Ctrl+Q to leave.
+  - PH01 is done and accepted. Start PH02 (0.2.0) from
+    plans/P02-browser-mvp.md: real directory scanning, sorting and
+    filtering, navigation and the opener.

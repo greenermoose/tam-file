@@ -1,7 +1,7 @@
 # P01: Foundation and three-pane compositor
 
 - **Phase:** PH01
-- **Status:** in progress (version 0.1.0; awaiting Fred's trial)
+- **Status:** done (version 0.1.0; Fred tried the build on 2026-11-28)
 - **Versions:** 0.1.0
 
 ## Goal
