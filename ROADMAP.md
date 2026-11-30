@@ -18,7 +18,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | **PH03** | 0.3.0 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P03-async-file-ops.md](plans/P03-async-file-ops.md) | Planned |
 | **PH04** | 0.4.0 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P04-previews-and-search.md](plans/P04-previews-and-search.md) | Planned |
 | **PH05** | 0.5.0 | Multi-tab workspace, FreeDesktop Trash, `--chooser-file`, `which-key` overlay | [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md) | Planned |
-| **PH06** | 1.0.0 | Tamlinux divergence (`tam-edit`/`tam-data`/`tam-clif` hooks, git/mount), 100k-entry hardening | [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md) | Planned |
+| **PH06** | 1.0.0 | Tamlinux divergence (`tam-edit`/`tam-grid`/`tam-clif` hooks, git/mount), 100k-entry hardening | [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md) | Planned |
 
 ## Decided
 
@@ -71,7 +71,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.0** | `tam-edit`/`tam-data`/`tam-clif` handoff, built-in git/mount status, 100k-entry stress/fuzz/benchmarks | Planned |
+| **1.0.0** | `tam-edit`/`tam-grid`/`tam-clif` handoff, built-in git/mount status, 100k-entry stress/fuzz/benchmarks | Planned |
 
 ## How a milestone is done
 

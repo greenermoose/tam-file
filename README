@@ -38,7 +38,7 @@ DESIGN PHILOSOPHY
 - Clone First, Then Diverge:
   PH01-PH05 establish core parity with Yazi's daily-driver file
   manager workflow; PH06 diverges to tailor tam-file for Tamlinux
-  (tight tam-edit/tam-data/tam_portal integration and focused
+  (tight tam-edit/tam-grid/tam_portal integration and focused
   C-only extensibility).
 
 

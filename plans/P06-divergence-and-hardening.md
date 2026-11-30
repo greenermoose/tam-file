@@ -12,7 +12,7 @@ use.
 ## Versions
 
 - **1.0.0:**
-  - First-class Tamlinux integration: handoff to `tam-edit`, `tam-data`,
+  - First-class Tamlinux integration: handoff to `tam-edit`, `tam-grid`,
     `tam-view`, and `tam-clif`; lightweight built-in git status indicator
     and mount/unmount view (no Lua plugin engine, no DDS server, no
     Windows code; see `ideas/yazi.md`).
