@@ -4,7 +4,7 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.1.0` (branch `dev`; foundation accepted)
+- **Current version:** `0.1.1` (branch `dev`; foundation accepted)
 - **Progress:** 1 of 6 phases done (PH02 next)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.

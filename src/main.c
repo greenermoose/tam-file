@@ -16,6 +16,11 @@
 #include <string.h>
 #include <tam.h>
 #include <tam_uni.h>
+/* Built and tested against libtam 0.20.7 (libtam work/W36). */
+#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
+    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
+#error "tam-file needs libtam 0.20.7 or later"
+#endif
 #include <unistd.h>
 
 #ifndef TAM_FILE_VERSION
