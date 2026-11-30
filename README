@@ -15,7 +15,7 @@ and the three-pane shell work; panes currently hold numbered
 placeholders. Directory reading, opening and file operations come in
 later versions; see ROADMAP.md for the phased design and plan.
 
-Follows the tam-idol 1.5.0 standard
+Follows the tam-idol 1.5.1 standard
 (https://github.com/greenermoose/tam-idol).
 
 
@@ -78,7 +78,7 @@ Prerequisites: a C17 compiler, POSIX libc, GNU Make and libtam (libtam.a,
   make
   make test
   make sanitize
-  build/tam-file --config-dir sandbox
+  build/tam-file --config-dir playpen
 
 Use Ctrl+Q to leave the shell. See ROADMAP.md for the milestone breakdown
 from v0.1.0 to v1.0.0, arch/compositor.md for the PH01 layout, and
@@ -94,7 +94,7 @@ WHERE THINGS ARE
   Makefile         strict C17 build, tests and sanitizers
   src/             C sources: config, layout, ui and main
   tests/           C unit tests and the CLI test script
-  sandbox/         example INI files for trying the shell
+  playpen/         example INI files for trying the shell
   plans/           one plan per work phase (P01, P02, ...)
   bugs/            one record per bug (B1, B2, ...)
   reviews/         one record per review (R1, R2, ...)
