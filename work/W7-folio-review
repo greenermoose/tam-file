@@ -1,0 +1,31 @@
+W7 FOLIO REVIEW AND SYNTHESIS
+
+Date: 2026-12-03
+AI harness: kilo-auto/free
+AI model: kilo/kilo-auto/free
+Commits: (to be added)
+Continues: W6
+
+GUIDANCE
+
+  Fred: "Plan file: /home/fred/.local/share/kilo/plans/1796344578-folio-review-and-synthesis.md
+  Read this file first and treat it as the source of truth for implementation."
+
+DONE
+
+  - Created ideas/folio.md following yazi.md structure exactly: What it is, Ideas
+    worth taking (9 items with adopt/consider verdicts, PHxx/version labels),
+    Things to avoid (6 items with reject verdicts), Where to look.
+  - Created ideas/synthesis.md gathering best ideas from yazi.md and folio.md by
+    topic, using ROADMAP.md phase/version labels (PH01=0.1.0...PH06=1.0.0).
+  - Updated ideas/sources with comment documenting folio info source (GitHub
+    README + file listing, main branch, 571 commits, no local clone).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Folio review complete; synthesis.md is the entry point for PH02-PH06
+    planning. Next session should start PH02 (0.2.0) from plans/P02-browser-mvp.md.
