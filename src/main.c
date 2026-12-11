@@ -40,8 +40,9 @@ static void usage(FILE *fp)
 		"  --version         print the version\n"
 		"  -h, --help        print this help\n"
 			"\n"
-			"Directory browsing is incremental. Openers and file operations\n"
-			"arrive in later versions.\n");
+			"Directory browsing is incremental. Ctrl+S cycles sorting;\n"
+			"Ctrl+F filters entries. Openers and file operations arrive\n"
+			"in later versions.\n");
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,

@@ -47,11 +47,11 @@ static void set_err(char *err, size_t errlen, const char *fmt, ...)
 }
 
 static const char *action_names[TF_ACT_COUNT] = {
-	"open", "guidance", "refresh", "redraw", "quit"
+	"open", "guidance", "refresh", "redraw", "sort", "filter", "quit"
 };
 
 static const char *action_defaults[TF_ACT_COUNT] = {
-	"Enter", "Ctrl+G", "Ctrl+U", "Ctrl+L", "Ctrl+Q"
+	"Enter", "Ctrl+G", "Ctrl+U", "Ctrl+L", "Ctrl+S", "Ctrl+F", "Ctrl+Q"
 };
 
 const char *tf_action_name(enum tf_action action)

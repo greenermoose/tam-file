@@ -3,16 +3,16 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-11, with W8
+Updated: 2026-12-11, with W9
 
 
 STATE
 
   The PH06 integration names tam-grid as the spreadsheet handoff target.
 
-  0.2.0 on dev: W8 adds the incremental directory scanner and replaces
-  the parent/current placeholder entries with real folders. The selected
-  entry also shows basic metadata in the preview pane.
+  0.2.1 on dev: W9 adds sorting and incremental filtering to the
+  directory browser. Sort modes cover name, natural, size, mtime and
+  extension; directories remain first and per-folder state persists.
 
   Version 0.1.0 on branch dev. The repository follows the tam-idol
   1.5.0 standard: phases PH01-PH06 link to plans P01-P06, and keys/
@@ -28,16 +28,16 @@ STATE
 
 NEXT
 
-  1. Wait for Fred to try 0.2.0's real directory browsing and accept or
-     report a defect.
-  2. After acceptance, implement 0.2.1 sorting/filtering from P02, then
+  1. Wait for Fred to try 0.2.1 sorting/filtering and accept or report
+     defects.
+  2. After acceptance, implement 0.2.2 navigation/history from P02, then
      keep make, make test, make sanitize and idol-check passing.
 
 
 WAITING FOR FRED
 
-  - Try 0.2.0 in a terminal. Confirm real parent/current entries,
-    refresh, hidden-entry config, cursor bounds and directory navigation.
+  - Try 0.2.1 in a terminal. Confirm Ctrl+S sort cycling, Ctrl+F live
+    filtering, empty-filter behavior, cursor bounds and per-folder state.
 
 
 WATCH OUT

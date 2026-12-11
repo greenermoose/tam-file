@@ -10,10 +10,11 @@ three-pane Miller-column UX and async task model while following the
 shared Tamlinux key map -- before diverging to add Tamlinux-native
 features and omit unnecessary complexity.
 
-Status: 0.1.0 foundation accepted on branch dev. The strict INI config
-and the three-pane shell work; panes currently hold numbered
-placeholders. Directory reading, opening and file operations come in
-later versions; see ROADMAP.md for the phased design and plan.
+Status: 0.2.1 directory sorting/filtering work is in progress on branch
+dev. The strict INI config, three-pane shell and incremental directory
+browser work; sorting/filtering are being refined. File opening and later
+file operations come in later versions; see ROADMAP.md for the phased
+design and plan.
 
 Follows the tam-idol 1.5.1 standard
 (https://github.com/greenermoose/tam-idol).

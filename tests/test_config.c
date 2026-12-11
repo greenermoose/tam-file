@@ -131,6 +131,12 @@ int main(void)
 
 	tf_action_key(&cfg, TF_ACT_OPEN, &ev);
 	check(ev.type == TAM_KEY_ENTER, "default open key");
+	tf_action_key(&cfg, TF_ACT_SORT, &ev);
+	check(ev.type == TAM_KEY_CHAR && ev.codepoint == 's' &&
+	      ev.mods == TAM_MOD_CTRL, "default sort key");
+	tf_action_key(&cfg, TF_ACT_FILTER, &ev);
+	check(ev.type == TAM_KEY_CHAR && ev.codepoint == 'f' &&
+	      ev.mods == TAM_MOD_CTRL, "default filter key");
 
 	tf_config_free(&cfg);
 	check(cfg.startup_dir == NULL && cfg.ratios[1] == 50,

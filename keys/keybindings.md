@@ -17,6 +17,9 @@ changing the built-in meanings.
 - `Ctrl+G` shows the guidance line; `Escape` cancels a prompt.
 - `Ctrl+Q` quits. `q` is not bound: tam-file is an editable surface, so
   the single-letter quit alias of the read-only programs does not apply.
+- `Ctrl+S` cycles name, natural, size, mtime, and extension sorting.
+- `Ctrl+F` starts an incremental case-insensitive filter. `Enter`
+  accepts it and `Escape` cancels it.
 
 ## Planned with later phases
 

@@ -1,8 +1,8 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** in progress (target version 0.2.0)
-- **Versions:** 0.2.0
+- **Status:** in progress (target version 0.2.1)
+- **Versions:** 0.2.0, 0.2.1
 
 ## Goal
 
@@ -13,8 +13,12 @@ opening.
 
 - **0.2.0:**
   - Incremental/streaming directory loading with `stat`/`lstat` metadata
-    and sorting (natural, alphabetical, size, mtime, extension,
-    dirs-first).
+    and stable entry identity.
+
+- **0.2.1:**
+  - Sorting (natural, alphabetical, size, mtime, extension) with
+    directories first and per-folder sort/filter persistence.
+  - Incremental case-insensitive filtering with cursor-safe empty results.
   - Navigation (`h`/`j`/`k`/`l`, arrows, `gg`/`G`, `~`, `-`), incremental
     filter, and find.
   - File opener rules via `tam_exec` (MIME/extension dispatch) and

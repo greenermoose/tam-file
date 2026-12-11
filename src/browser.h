@@ -14,6 +14,15 @@ enum tf_entry_kind {
 	TF_ENTRY_SYMLINK
 };
 
+enum tf_sort_mode {
+	TF_SORT_NAME = 0,
+	TF_SORT_NATURAL,
+	TF_SORT_SIZE,
+	TF_SORT_MTIME,
+	TF_SORT_EXTENSION,
+	TF_SORT_COUNT
+};
+
 struct tf_browser_entry {
 	char *name;
 	enum tf_entry_kind kind;
@@ -29,6 +38,11 @@ struct tf_browser {
 	struct tf_browser_entry *entries;
 	size_t count;
 	size_t capacity;
+	size_t *visible;
+	size_t visible_count;
+	size_t visible_capacity;
+	enum tf_sort_mode sort_mode;
+	char filter[128];
 	bool show_hidden;
 	bool complete;
 	bool failed;
@@ -40,6 +54,11 @@ int tf_browser_start(struct tf_browser *browser, const char *path,
 void tf_browser_cancel(struct tf_browser *browser);
 bool tf_browser_step(struct tf_browser *browser, size_t batch);
 void tf_browser_sort(struct tf_browser *browser);
+void tf_browser_set_sort(struct tf_browser *browser,
+                         enum tf_sort_mode mode);
+void tf_browser_set_filter(struct tf_browser *browser,
+                           const char *filter);
+const char *tf_browser_sort_name(enum tf_sort_mode mode);
 const struct tf_browser_entry *tf_browser_get(
 	const struct tf_browser *browser, size_t index);
 

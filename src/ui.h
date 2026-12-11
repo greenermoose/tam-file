@@ -7,6 +7,7 @@
 #include "layout.h"
 #include "browser.h"
 
+#include <limits.h>
 #include <tam_key.h>
 #include <tam_tty.h>
 
@@ -20,6 +21,14 @@ struct tf_ui {
 	int active;
 	bool running;
 	bool guidance;
+	bool filtering;
+	char filter_before[128];
+	struct {
+		char path[PATH_MAX];
+		enum tf_sort_mode sort_mode;
+		char filter[128];
+	} folders[32];
+	size_t folder_count;
 	struct tf_browser parent_browser;
 	struct tf_browser current_browser;
 };

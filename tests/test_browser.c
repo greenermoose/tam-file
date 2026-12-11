@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <utime.h>
 
 static void check(bool ok, const char *what)
 {
@@ -75,6 +76,119 @@ int main(void)
 			saw_hidden = true;
 	check(saw_hidden, "dot name is present");
 	tf_browser_cancel(&browser);
+
+	char sort_dir[] = "/tmp/tam-file-sort-XXXXXX";
+	check(mkdtemp(sort_dir) != NULL, "create sort fixture");
+	char name[1024];
+	check(snprintf(name, sizeof name, "%s/dir", sort_dir) < (int)sizeof name,
+	      "directory name fits");
+	check(mkdir(name, 0700) == 0, "create sort directory");
+	check(snprintf(name, sizeof name, "%s/item10.txt", sort_dir) <
+	      (int)sizeof name, "item10 name fits");
+	fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	check(fd >= 0, "create item10");
+	check(write(fd, "1234567890", 10) == 10, "write item10");
+	check(close(fd) == 0, "close item10");
+	check(snprintf(name, sizeof name, "%s/item2.txt", sort_dir) <
+	      (int)sizeof name, "item2 name fits");
+	fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	check(fd >= 0, "create item2");
+	check(write(fd, "22", 2) == 2, "write item2");
+	check(close(fd) == 0, "close item2");
+	check(snprintf(name, sizeof name, "%s/item1.log", sort_dir) <
+	      (int)sizeof name, "item1 name fits");
+	fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	check(fd >= 0, "create item1");
+	check(write(fd, "1", 1) == 1, "write item1");
+	check(close(fd) == 0, "close item1");
+
+	struct utimbuf times;
+	check(snprintf(name, sizeof name, "%s/item10.txt", sort_dir) <
+	      (int)sizeof name, "item10 mtime name fits");
+	times.actime = 100;
+	times.modtime = 100;
+	check(utime(name, &times) == 0, "set item10 mtime");
+	check(snprintf(name, sizeof name, "%s/item2.txt", sort_dir) <
+	      (int)sizeof name, "item2 mtime name fits");
+	times.actime = 200;
+	times.modtime = 200;
+	check(utime(name, &times) == 0, "set item2 mtime");
+	check(snprintf(name, sizeof name, "%s/item1.log", sort_dir) <
+	      (int)sizeof name, "item1 mtime name fits");
+	times.actime = 300;
+	times.modtime = 300;
+	check(utime(name, &times) == 0, "set item1 mtime");
+
+	check(tf_browser_start(&browser, sort_dir, false) == 0,
+	      "start sort fixture");
+	scan(&browser);
+	check(browser.visible_count == 4, "sort fixture count");
+	tf_browser_set_sort(&browser, TF_SORT_NATURAL);
+	check(strcmp(tf_browser_get(&browser, 0)->name, "dir") == 0,
+	      "natural sort keeps directory first");
+	check(strcmp(tf_browser_get(&browser, 1)->name, "item1.log") == 0,
+	      "natural sort places item1 first");
+	check(strcmp(tf_browser_get(&browser, 2)->name, "item2.txt") == 0,
+	      "natural sort places item2 next");
+	check(strcmp(tf_browser_get(&browser, 3)->name, "item10.txt") == 0,
+	      "natural sort places item10 last");
+
+	tf_browser_set_sort(&browser, TF_SORT_NAME);
+	check(strcmp(tf_browser_get(&browser, 1)->name, "item1.log") == 0,
+	      "alphabetical sort puts item1 first");
+	check(strcmp(tf_browser_get(&browser, 2)->name, "item10.txt") == 0,
+	      "alphabetical sort puts item10 before item2");
+	check(strcmp(tf_browser_get(&browser, 3)->name, "item2.txt") == 0,
+	      "alphabetical sort puts item2 last");
+
+	tf_browser_set_sort(&browser, TF_SORT_SIZE);
+	check(strcmp(tf_browser_get(&browser, 1)->name, "item10.txt") == 0,
+	      "size sort places largest file first");
+	check(strcmp(tf_browser_get(&browser, 2)->name, "item2.txt") == 0,
+	      "size sort tie uses name");
+	check(strcmp(tf_browser_get(&browser, 3)->name, "item1.log") == 0,
+	      "size sort places smallest file last");
+
+	tf_browser_set_sort(&browser, TF_SORT_MTIME);
+	check(strcmp(tf_browser_get(&browser, 1)->name, "item1.log") == 0,
+	      "mtime sort puts newest file first");
+	check(strcmp(tf_browser_get(&browser, 2)->name, "item2.txt") == 0,
+	      "mtime sort puts middle file next");
+	check(strcmp(tf_browser_get(&browser, 3)->name, "item10.txt") == 0,
+	      "mtime sort puts oldest file last");
+
+	tf_browser_set_sort(&browser, TF_SORT_EXTENSION);
+	check(strcmp(tf_browser_get(&browser, 1)->name, "item1.log") == 0,
+	      "extension sort puts log before txt");
+	tf_browser_set_filter(&browser, "ITEM");
+	check(browser.visible_count == 3,
+	      "filter is case-insensitive");
+	tf_browser_set_filter(&browser, "item2");
+	check(browser.visible_count == 1,
+	      "filter narrows visible entries");
+	check(strcmp(tf_browser_get(&browser, 0)->name, "item2.txt") == 0,
+	      "filter keeps matching entry");
+	tf_browser_set_filter(&browser, "missing");
+	check(browser.visible_count == 0,
+	      "empty filter result has no visible entries");
+	tf_browser_set_filter(&browser, "");
+	check(browser.visible_count == 4,
+	      "empty filter restores entries");
+	tf_browser_cancel(&browser);
+
+	check(snprintf(name, sizeof name, "%s/item1.log", sort_dir) <
+	      (int)sizeof name, "item1 cleanup name fits");
+	check(unlink(name) == 0, "remove item1");
+	check(snprintf(name, sizeof name, "%s/item2.txt", sort_dir) <
+	      (int)sizeof name, "item2 cleanup name fits");
+	check(unlink(name) == 0, "remove item2");
+	check(snprintf(name, sizeof name, "%s/item10.txt", sort_dir) <
+	      (int)sizeof name, "item10 cleanup name fits");
+	check(unlink(name) == 0, "remove item10");
+	check(snprintf(name, sizeof name, "%s/dir", sort_dir) <
+	      (int)sizeof name, "directory cleanup name fits");
+	check(rmdir(name) == 0, "remove sort directory");
+	check(rmdir(sort_dir) == 0, "remove sort fixture");
 
 	check(tf_browser_start(&browser, "/tmp/tam-file-browser-missing",
 	                        false) < 0,

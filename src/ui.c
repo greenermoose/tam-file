@@ -110,7 +110,7 @@ static void draw_browser_box(struct tf_ui *ui, const struct tf_rect *r,
 		          browser->error, active);
 		return;
 	}
-	for (size_t i = 0; i < browser->count; i++) {
+	for (size_t i = 0; i < browser->visible_count; i++) {
 		int y = r->y + 1 + i;
 		if (y >= r->y + r->h)
 			break;
@@ -130,7 +130,7 @@ static void draw_preview_box(struct tf_ui *ui, const struct tf_rect *r,
 {
 	const struct tf_browser_entry *entry = NULL;
 	if (ui->cursor[1] >= 0 &&
-	    (size_t)ui->cursor[1] < ui->current_browser.count)
+	    (size_t)ui->cursor[1] < ui->current_browser.visible_count)
 		entry = tf_browser_get(&ui->current_browser,
 		                       (size_t)ui->cursor[1]);
 	char title[192];
@@ -181,9 +181,31 @@ static void draw_status(struct tf_ui *ui)
 	if (ui->tty->cols <= 0)
 		return;
 	const char *text = ui->message;
+	char view_status[160];
+	struct tf_browser *view = ui->active == 0 ? &ui->parent_browser :
+	                         ui->active == 1 ? &ui->current_browser : NULL;
+	if (ui->filtering && view) {
+		snprintf(view_status, sizeof view_status,
+		         "Filter: %.90s (Enter accept, Esc cancel)",
+		         view->filter);
+		text = view_status;
+	} else if (view) {
+		if (*view->filter)
+			snprintf(view_status, sizeof view_status,
+			         "%.100s | sort %s | filter %.40s",
+			         ui->message,
+			         tf_browser_sort_name(view->sort_mode),
+			         view->filter);
+		else
+			snprintf(view_status, sizeof view_status,
+			         "%.100s | sort %s",
+			         ui->message,
+			         tf_browser_sort_name(view->sort_mode));
+		text = view_status;
+	}
 	if (ui->guidance)
 		text = "Keys: Up/Down cursor, Left/Right pane, Enter open, "
-		       "Ctrl+Q quit, Ctrl+G hide";
+		       "Ctrl+F filter, Ctrl+S sort, Ctrl+Q quit";
 	int width = ui->tty->cols;
 	if (width >= 48) {
 		int right_w = 18;
@@ -281,8 +303,8 @@ void tf_ui_step(struct tf_ui *ui)
 		(void)tf_browser_step(&ui->parent_browser, 64);
 	if (!ui->current_browser.complete)
 		(void)tf_browser_step(&ui->current_browser, 64);
-	size_t count = ui->active == 0 ? ui->parent_browser.count :
-	               ui->active == 1 ? ui->current_browser.count : 0;
+	size_t count = ui->active == 0 ? ui->parent_browser.visible_count :
+	               ui->active == 1 ? ui->current_browser.visible_count : 0;
 	if (count == 0)
 		ui->cursor[ui->active] = 0;
 	else if (ui->cursor[ui->active] >= (int)count)
@@ -334,8 +356,51 @@ static const char *browser_name(struct tf_browser *browser, int cursor)
 	return entry ? entry->name : NULL;
 }
 
+static size_t find_folder_state(struct tf_ui *ui, const char *path)
+{
+	if (!ui || !path)
+		return ui ? ui->folder_count : 0;
+	for (size_t i = 0; i < ui->folder_count; i++)
+		if (strcmp(ui->folders[i].path, path) == 0)
+			return i;
+	return ui->folder_count;
+}
+
+static void save_browser_state(struct tf_ui *ui,
+                               const struct tf_browser *browser)
+{
+	if (!ui || !browser || !browser->path)
+		return;
+	size_t i = find_folder_state(ui, browser->path);
+	if (i == ui->folder_count) {
+		if (i >= sizeof ui->folders / sizeof ui->folders[0])
+			return;
+		memset(&ui->folders[i], 0, sizeof ui->folders[i]);
+		snprintf(ui->folders[i].path, sizeof ui->folders[i].path,
+		         "%s", browser->path);
+		ui->folder_count++;
+	}
+	ui->folders[i].sort_mode = browser->sort_mode;
+	snprintf(ui->folders[i].filter, sizeof ui->folders[i].filter,
+	         "%s", browser->filter);
+}
+
+static void restore_browser_state(struct tf_ui *ui,
+                                  struct tf_browser *browser)
+{
+	if (!ui || !browser || !browser->path)
+		return;
+	size_t i = find_folder_state(ui, browser->path);
+	if (i < ui->folder_count) {
+		tf_browser_set_sort(browser, ui->folders[i].sort_mode);
+		tf_browser_set_filter(browser, ui->folders[i].filter);
+	}
+}
+
 static void refresh_browsers(struct tf_ui *ui)
 {
+	save_browser_state(ui, &ui->current_browser);
+	save_browser_state(ui, &ui->parent_browser);
 	char resolved[PATH_MAX];
 	const char *current = ui->current_browser.path;
 	if (!resolve_dir(current ? current : ".", resolved))
@@ -364,6 +429,8 @@ static void refresh_browsers(struct tf_ui *ui)
 		ui->startup_dir = ui->current_browser.path;
 	(void)tf_browser_start(&ui->parent_browser, parent,
 	                       ui->cfg->show_hidden);
+	restore_browser_state(ui, &ui->current_browser);
+	restore_browser_state(ui, &ui->parent_browser);
 	ui->cursor[0] = 0;
 	ui->cursor[1] = 0;
 	ui->cursor[2] = 0;
@@ -371,6 +438,8 @@ static void refresh_browsers(struct tf_ui *ui)
 
 static void navigate(struct tf_ui *ui, const char *path)
 {
+	save_browser_state(ui, &ui->current_browser);
+	save_browser_state(ui, &ui->parent_browser);
 	char resolved[PATH_MAX];
 	if (!resolve_dir(path, resolved))
 		return;
@@ -400,6 +469,8 @@ static void navigate(struct tf_ui *ui, const char *path)
 	}
 	(void)tf_browser_start(&ui->parent_browser, parent,
 	                       ui->cfg->show_hidden);
+	restore_browser_state(ui, &ui->current_browser);
+	restore_browser_state(ui, &ui->parent_browser);
 	ui->cursor[0] = 0;
 	ui->cursor[1] = 0;
 	ui->cursor[2] = 0;
@@ -409,8 +480,8 @@ static void navigate(struct tf_ui *ui, const char *path)
 static void move_cursor(struct tf_ui *ui, int delta)
 {
 	int i = ui->active;
-	size_t count = i == 0 ? ui->parent_browser.count :
-	               i == 1 ? ui->current_browser.count : 0;
+	size_t count = i == 0 ? ui->parent_browser.visible_count :
+	               i == 1 ? ui->current_browser.visible_count : 0;
 	if (count == 0)
 		return;
 	int n = ui->cursor[i] + delta;
@@ -425,6 +496,49 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 {
 	if (!ui || !ev)
 		return;
+	if (ui->filtering) {
+		struct tf_browser *browser = ui->active == 0 ?
+			&ui->parent_browser : &ui->current_browser;
+		if (ev->type == TAM_KEY_ENTER) {
+			ui->filtering = false;
+			save_browser_state(ui, browser);
+			tf_ui_message(ui, "Filter accepted");
+			return;
+		}
+		if (ev->type == TAM_KEY_ESC) {
+			ui->filtering = false;
+			tf_browser_set_filter(browser, ui->filter_before);
+			save_browser_state(ui, browser);
+			tf_ui_message(ui, "Filter cancelled");
+			return;
+		}
+		if (ev->type == TAM_KEY_BACKSPACE) {
+			char filter[128];
+			snprintf(filter, sizeof filter, "%s", browser->filter);
+			size_t len = strlen(filter);
+			if (len)
+				filter[len - 1] = '\0';
+			tf_browser_set_filter(browser, filter);
+			ui->cursor[ui->active] = 0;
+			save_browser_state(ui, browser);
+			return;
+		}
+		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		    ev->codepoint >= 32 && ev->codepoint < 127) {
+			char filter[128];
+			snprintf(filter, sizeof filter, "%s", browser->filter);
+			size_t len = strlen(filter);
+			if (len + 1 < sizeof filter) {
+				filter[len] = (char)ev->codepoint;
+				filter[len + 1] = '\0';
+				tf_browser_set_filter(browser, filter);
+				ui->cursor[ui->active] = 0;
+				save_browser_state(ui, browser);
+			}
+			return;
+		}
+		return;
+	}
 	if (tf_action_matches(ui->cfg, TF_ACT_QUIT, ev)) {
 		ui->running = false;
 		return;
@@ -442,6 +556,26 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 	if (tf_action_matches(ui->cfg, TF_ACT_REDRAW, ev)) {
 		tf_ui_draw(ui, true);
 		tf_ui_message(ui, "Screen cleared and redrawn");
+		return;
+	}
+	if (tf_action_matches(ui->cfg, TF_ACT_SORT, ev)) {
+		struct tf_browser *browser = ui->active == 0 ?
+			&ui->parent_browser : &ui->current_browser;
+		enum tf_sort_mode mode =
+			(enum tf_sort_mode)((browser->sort_mode + 1) % TF_SORT_COUNT);
+		tf_browser_set_sort(browser, mode);
+		save_browser_state(ui, browser);
+		ui->cursor[ui->active] = 0;
+		tf_ui_message(ui, tf_browser_sort_name(mode));
+		return;
+	}
+	if (tf_action_matches(ui->cfg, TF_ACT_FILTER, ev)) {
+		struct tf_browser *browser = ui->active == 0 ?
+			&ui->parent_browser : &ui->current_browser;
+		snprintf(ui->filter_before, sizeof ui->filter_before,
+		         "%s", browser->filter);
+		ui->filtering = true;
+		tf_ui_message(ui, "Filter");
 		return;
 	}
 	if (tf_action_matches(ui->cfg, TF_ACT_OPEN, ev) ||
@@ -478,8 +612,8 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 		return;
 	}
 	if (bare(ev, TAM_KEY_END)) {
-		size_t count = ui->active == 0 ? ui->parent_browser.count :
-		               ui->active == 1 ? ui->current_browser.count : 0;
+		size_t count = ui->active == 0 ? ui->parent_browser.visible_count :
+		               ui->active == 1 ? ui->current_browser.visible_count : 0;
 		ui->cursor[ui->active] = count ? (int)count - 1 : 0;
 		return;
 	}
