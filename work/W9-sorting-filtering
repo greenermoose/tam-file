@@ -1,0 +1,30 @@
+W9 SORTING AND FILTERING
+
+Date: 2026-12-11
+AI harness: GitHub Copilot CLI 1.0.124
+AI model: auto
+Commits: 56d4a60
+Continues: W8
+
+GUIDANCE
+
+  Fred: "Do the work for tam-file 0.2.1"
+
+DONE
+
+  - Added five deterministic sort modes with dirs-first ordering.
+  - Added incremental case-insensitive filtering and cursor-safe bounds.
+  - Added per-folder sort/filter state and Ctrl+S/Ctrl+F controls.
+  - Added browser coverage for sort modes, filtering and size tie breaks.
+  - Bumped VERSION to 0.2.1 and updated roadmap, plan and key docs.
+  - Verified make test, make sanitize and tam-idol 1.8.0 idol-check.
+
+FAILED
+
+  - One initial status-string warning was fixed by bounded formatting.
+  - One sort fixture setup assumed mkdtemp needed mkdir; corrected.
+
+HANDOFF
+
+  - Fred should try 0.2.1 sorting and filtering in a terminal.
+  - WHATNOW points to 0.2.2 navigation/history after acceptance.
