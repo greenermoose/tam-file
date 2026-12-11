@@ -4,8 +4,8 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.1.1` (branch `dev`; foundation accepted)
-- **Progress:** 1 of 6 phases done (PH02 next)
+- **Current version:** `0.2.0` (branch `dev`; PH02 in progress)
+- **Progress:** 1 of 6 phases done (PH02 directory browser in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
 
@@ -48,7 +48,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | Planned |
+| **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | In progress |
 | **0.2.1** | Sorting and filtering; natural/alphabetical/size/mtime/extension modes, dirs-first, and per-folder view/sort persistence | Planned |
 | **0.2.2** | Navigation and history: arrows, h/j/k/l, gg/G, ~, -, type-ahead path entry, incremental find, and parent/current pane movement | Planned |
 | **0.2.3** | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |

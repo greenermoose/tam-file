@@ -39,9 +39,9 @@ static void usage(FILE *fp)
 		"  --config-dir DIR  load all three INI files from DIR\n"
 		"  --version         print the version\n"
 		"  -h, --help        print this help\n"
-		"\n"
-		"PH01 draws a placeholder three-pane shell. Directory reading,\n"
-		"opening and file operations arrive in later versions.\n");
+			"\n"
+			"Directory browsing is incremental. Openers and file operations\n"
+			"arrive in later versions.\n");
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,
@@ -165,6 +165,7 @@ int main(int argc, char **argv)
 
 	struct tf_ui ui;
 	tf_ui_init(&ui, &tty, &cfg, startup_dir);
+	tf_ui_step(&ui);
 
 	tam_key_parser_t keys;
 	tam_key_init(&keys);
@@ -174,6 +175,12 @@ int main(int argc, char **argv)
 	int status = 0;
 
 	while (ui.running) {
+		bool before_complete = ui.parent_browser.complete &&
+		                       ui.current_browser.complete;
+		if (!before_complete) {
+			tf_ui_step(&ui);
+			need_draw = true;
+		}
 		if (need_draw) {
 			tf_ui_draw(&ui, clear_screen);
 			need_draw = false;
@@ -228,6 +235,8 @@ int main(int argc, char **argv)
 	(void)tam_tty_cursor_visible(&tty, true);
 	(void)tam_tty_alt_screen(&tty, false);
 	tam_tty_close(&tty);
+	tf_browser_cancel(&ui.parent_browser);
+	tf_browser_cancel(&ui.current_browser);
 	tf_config_free(&cfg);
 	return status;
 }

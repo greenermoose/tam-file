@@ -1,16 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * tam-file: the PH01 three-pane shell.
- *
- * No directory is read here: PH01 proves the layout, keys and drawing.
- * Each pane holds ten numbered placeholders so cursor movement can be
- * seen. PH02 replaces them with a real folder model.
+ * tam-file: the three-pane shell and directory browser.
  */
 #include "ui.h"
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <limits.h>
+#include <unistd.h>
 
 #include <tam.h>
 #include <tam_uni.h>
@@ -18,8 +17,6 @@
 #ifndef TAM_FILE_VERSION
 #define TAM_FILE_VERSION "unknown"
 #endif
-
-enum { ITEM_COUNT = 10 };
 
 static const char *pane_names[3] = { "parent", "current", "preview" };
 
@@ -97,8 +94,10 @@ static void draw_line(struct tf_ui *ui, int x, int y, int w,
 	set_attr(ui->tty, ui->cfg->highlight, selected);
 }
 
-static void draw_box(struct tf_ui *ui, const struct tf_rect *r,
-                     const char *title, bool active, int cursor)
+static void draw_browser_box(struct tf_ui *ui, const struct tf_rect *r,
+                             const char *title,
+                             const struct tf_browser *browser,
+                             bool active, int cursor)
 {
 	if (!r || r->w <= 0 || r->h <= 0)
 		return;
@@ -106,14 +105,47 @@ static void draw_box(struct tf_ui *ui, const struct tf_rect *r,
 	snprintf(text, sizeof text, " %s", title);
 	draw_line(ui, r->x, r->y, r->w, text, active);
 
-	for (int i = 0; i < ITEM_COUNT; i++) {
+	if (browser->failed) {
+		draw_line(ui, r->x, r->y + 1, r->w,
+		          browser->error, active);
+		return;
+	}
+	for (size_t i = 0; i < browser->count; i++) {
 		int y = r->y + 1 + i;
 		if (y >= r->y + r->h)
 			break;
-		snprintf(text, sizeof text, "  %02d  placeholder", i + 1);
+		const struct tf_browser_entry *entry =
+			tf_browser_get(browser, i);
+		const char *suffix = entry->kind == TF_ENTRY_DIRECTORY ? "/" :
+		                     entry->kind == TF_ENTRY_SYMLINK ? "@" : "";
+		snprintf(text, sizeof text, "  %s%s",
+		         entry->name ? entry->name : "?", suffix);
 		draw_line(ui, r->x, y, r->w, text,
-		          active && i == cursor);
+		          active && (int)i == cursor);
 	}
+}
+
+static void draw_preview_box(struct tf_ui *ui, const struct tf_rect *r,
+                             bool active)
+{
+	const struct tf_browser_entry *entry = NULL;
+	if (ui->cursor[1] >= 0 &&
+	    (size_t)ui->cursor[1] < ui->current_browser.count)
+		entry = tf_browser_get(&ui->current_browser,
+		                       (size_t)ui->cursor[1]);
+	char title[192];
+	if (!entry)
+		snprintf(title, sizeof title, " preview");
+	else
+		snprintf(title, sizeof title, " preview: %s",
+		         entry->name ? entry->name : "?");
+	draw_line(ui, r->x, r->y, r->w, title, active);
+	if (!entry)
+		return;
+	char text[192];
+	snprintf(text, sizeof text, "  %lld bytes",
+	         (long long)entry->size);
+	draw_line(ui, r->x, r->y + 1, r->w, text, false);
 }
 
 static void draw_tabs(struct tf_ui *ui)
@@ -174,13 +206,14 @@ void tf_ui_draw(struct tf_ui *ui, bool clear_screen)
 		if (clear_screen)
 			write_str(ui->tty, "\033[2J");
 		draw_tabs(ui);
-		draw_box(ui, &ui->layout.parent, ".. (placeholder)",
-		         ui->active == 0, ui->cursor[0]);
-		draw_box(ui, &ui->layout.current,
-		         ui->startup_dir ? ui->startup_dir : ". (placeholder)",
-		         ui->active == 1, ui->cursor[1]);
-		draw_box(ui, &ui->layout.preview, "preview (placeholder)",
-		         ui->active == 2, ui->cursor[2]);
+		draw_browser_box(ui, &ui->layout.parent, "..",
+		                 &ui->parent_browser, ui->active == 0,
+		                 ui->cursor[0]);
+		draw_browser_box(ui, &ui->layout.current,
+		                 ui->startup_dir ? ui->startup_dir : ".",
+		                 &ui->current_browser, ui->active == 1,
+		                 ui->cursor[1]);
+		draw_preview_box(ui, &ui->layout.preview, ui->active == 2);
 		draw_separators(ui);
 		draw_status(ui);
 		(void)tam_tty_frame_end(ui->tty);
@@ -193,8 +226,14 @@ void tf_ui_message(struct tf_ui *ui, const char *text)
 		return;
 	if (!text)
 		text = "";
-	snprintf(ui->message, sizeof ui->message, "%s", text);
+	size_t len = strlen(text);
+	if (len >= sizeof ui->message)
+		len = sizeof ui->message - 1;
+	memcpy(ui->message, text, len);
+	ui->message[len] = '\0';
 }
+
+static bool resolve_dir(const char *path, char resolved[PATH_MAX]);
 
 void tf_ui_init(struct tf_ui *ui, tam_tty_t *tty,
                 const struct tf_config *cfg, const char *startup_dir)
@@ -202,10 +241,52 @@ void tf_ui_init(struct tf_ui *ui, tam_tty_t *tty,
 	memset(ui, 0, sizeof *ui);
 	ui->cfg = cfg;
 	ui->tty = tty;
-	ui->startup_dir = startup_dir;
 	ui->running = true;
-	tf_ui_message(ui, "PH01 shell: directory reading arrives in 0.2.0");
+	char resolved[PATH_MAX];
+	const char *start = startup_dir;
+	if (!resolve_dir(start, resolved))
+		snprintf(resolved, sizeof resolved, "%s", start);
+	char parent[PATH_MAX];
+	snprintf(parent, sizeof parent, "%s", resolved);
+	size_t len = strlen(parent);
+	while (len > 1 && parent[len - 1] == '/') {
+		parent[len - 1] = '\0';
+		len--;
+	}
+	if (len > 1) {
+		char *slash = strrchr(parent, '/');
+		if (slash)
+			*slash = '\0';
+		if (parent[0] == '\0')
+			snprintf(parent, sizeof parent, "/");
+	} else {
+		snprintf(parent, sizeof parent, "/");
+	}
+	if (tf_browser_start(&ui->current_browser, resolved,
+	                     cfg->show_hidden) == 0)
+		ui->startup_dir = ui->current_browser.path;
+	else
+		ui->startup_dir = resolved;
+	(void)tf_browser_start(&ui->parent_browser, parent,
+	                       cfg->show_hidden);
+	tf_ui_message(ui, "Directory browser");
 	tf_ui_resize(ui);
+}
+
+void tf_ui_step(struct tf_ui *ui)
+{
+	if (!ui)
+		return;
+	if (!ui->parent_browser.complete)
+		(void)tf_browser_step(&ui->parent_browser, 64);
+	if (!ui->current_browser.complete)
+		(void)tf_browser_step(&ui->current_browser, 64);
+	size_t count = ui->active == 0 ? ui->parent_browser.count :
+	               ui->active == 1 ? ui->current_browser.count : 0;
+	if (count == 0)
+		ui->cursor[ui->active] = 0;
+	else if (ui->cursor[ui->active] >= (int)count)
+		ui->cursor[ui->active] = (int)count - 1;
 }
 
 void tf_ui_resize(struct tf_ui *ui)
@@ -228,14 +309,115 @@ static bool bare(const tam_key_event_t *ev, tam_key_type_t type)
 	return ev->type == type && ev->mods == 0;
 }
 
+static bool resolve_dir(const char *path, char resolved[PATH_MAX])
+{
+	if (!path || !resolved)
+		return false;
+	if (path[0] == '/') {
+		snprintf(resolved, PATH_MAX, "%s", path);
+		return true;
+	}
+	char cwd[PATH_MAX];
+	if (!getcwd(cwd, sizeof cwd))
+		return false;
+	if (snprintf(resolved, PATH_MAX, "%s/%s", cwd, path) >= PATH_MAX)
+		return false;
+	return true;
+}
+
+static const char *browser_name(struct tf_browser *browser, int cursor)
+{
+	if (cursor < 0)
+		return NULL;
+	const struct tf_browser_entry *entry =
+		tf_browser_get(browser, (size_t)cursor);
+	return entry ? entry->name : NULL;
+}
+
+static void refresh_browsers(struct tf_ui *ui)
+{
+	char resolved[PATH_MAX];
+	const char *current = ui->current_browser.path;
+	if (!resolve_dir(current ? current : ".", resolved))
+		snprintf(resolved, sizeof resolved, "%s",
+		         current ? current : ".");
+	char parent[PATH_MAX];
+	snprintf(parent, sizeof parent, "%s", resolved);
+	size_t len = strlen(parent);
+	while (len > 1 && parent[len - 1] == '/') {
+		parent[len - 1] = '\0';
+		len--;
+	}
+	if (len > 1) {
+		char *slash = strrchr(parent, '/');
+		if (slash)
+			*slash = '\0';
+		if (parent[0] == '\0')
+			snprintf(parent, sizeof parent, "/");
+	} else {
+		snprintf(parent, sizeof parent, "/");
+	}
+	tf_browser_cancel(&ui->current_browser);
+	tf_browser_cancel(&ui->parent_browser);
+	if (tf_browser_start(&ui->current_browser, resolved,
+	                     ui->cfg->show_hidden) == 0)
+		ui->startup_dir = ui->current_browser.path;
+	(void)tf_browser_start(&ui->parent_browser, parent,
+	                       ui->cfg->show_hidden);
+	ui->cursor[0] = 0;
+	ui->cursor[1] = 0;
+	ui->cursor[2] = 0;
+}
+
+static void navigate(struct tf_ui *ui, const char *path)
+{
+	char resolved[PATH_MAX];
+	if (!resolve_dir(path, resolved))
+		return;
+	tf_browser_cancel(&ui->current_browser);
+	tf_browser_cancel(&ui->parent_browser);
+	if (tf_browser_start(&ui->current_browser, resolved,
+	                     ui->cfg->show_hidden) != 0) {
+		tf_ui_message(ui, "cannot scan directory");
+		return;
+	}
+	ui->startup_dir = ui->current_browser.path;
+	char parent[PATH_MAX];
+	snprintf(parent, sizeof parent, "%s", resolved);
+	size_t len = strlen(parent);
+	while (len > 1 && parent[len - 1] == '/') {
+		parent[len - 1] = '\0';
+		len--;
+	}
+	if (len > 1) {
+		char *slash = strrchr(parent, '/');
+		if (slash)
+			*slash = '\0';
+		if (parent[0] == '\0')
+			snprintf(parent, sizeof parent, "/");
+	} else {
+		snprintf(parent, sizeof parent, "/");
+	}
+	(void)tf_browser_start(&ui->parent_browser, parent,
+	                       ui->cfg->show_hidden);
+	ui->cursor[0] = 0;
+	ui->cursor[1] = 0;
+	ui->cursor[2] = 0;
+	tf_ui_message(ui, resolved);
+}
+
 static void move_cursor(struct tf_ui *ui, int delta)
 {
 	int i = ui->active;
+	size_t count = i == 0 ? ui->parent_browser.count :
+	               i == 1 ? ui->current_browser.count : 0;
+	if (count == 0)
+		return;
 	int n = ui->cursor[i] + delta;
 	if (n < 0)
 		n = 0;
-	if (n >= ITEM_COUNT)
-		n = ITEM_COUNT - 1;
+	if (n >= (int)count)
+		n = (int)count - 1;
 	ui->cursor[i] = n;
 }
 
@@ -253,7 +435,8 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 		return;
 	}
 	if (tf_action_matches(ui->cfg, TF_ACT_REFRESH, ev)) {
-		tf_ui_message(ui, "View refreshed (placeholders; scan in 0.2.0)");
+		refresh_browsers(ui);
+		tf_ui_message(ui, "Directory view refreshed");
 		return;
 	}
 	if (tf_action_matches(ui->cfg, TF_ACT_REDRAW, ev)) {
@@ -263,7 +446,23 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 	}
 	if (tf_action_matches(ui->cfg, TF_ACT_OPEN, ev) ||
 	    named("Ctrl+O", ev)) {
-		tf_ui_message(ui, "Open arrives with the browser in 0.2.0");
+		struct tf_browser *browser = ui->active == 0 ?
+			&ui->parent_browser : &ui->current_browser;
+		const char *name = browser_name(browser, ui->cursor[ui->active]);
+		if (!name) {
+			tf_ui_message(ui, "No entry selected");
+			return;
+		}
+		const struct tf_browser_entry *entry =
+			tf_browser_get(browser, (size_t)ui->cursor[ui->active]);
+		if (entry && entry->kind == TF_ENTRY_DIRECTORY) {
+			char path[PATH_MAX];
+			if (snprintf(path, sizeof path, "%s/%s",
+			             browser->path, name) < (int)sizeof path)
+				navigate(ui, path);
+		} else {
+			tf_ui_message(ui, "File opening arrives in 0.2.3");
+		}
 		return;
 	}
 	if (bare(ev, TAM_KEY_UP)) {
@@ -279,7 +478,9 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 		return;
 	}
 	if (bare(ev, TAM_KEY_END)) {
-		ui->cursor[ui->active] = ITEM_COUNT - 1;
+		size_t count = ui->active == 0 ? ui->parent_browser.count :
+		               ui->active == 1 ? ui->current_browser.count : 0;
+		ui->cursor[ui->active] = count ? (int)count - 1 : 0;
 		return;
 	}
 	if (bare(ev, TAM_KEY_PAGE_UP)) {

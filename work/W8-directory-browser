@@ -1,0 +1,33 @@
+W8 DIRECTORY BROWSER
+
+Date: 2026-12-11
+AI harness: GitHub Copilot CLI 1.0.124
+AI model: auto
+Commits: implementation commit
+
+GUIDANCE
+
+  Fred: "Do the next workslice of tam-file"
+
+DONE
+
+  - Added an incremental POSIX directory scanner with stat/lstat metadata,
+    stable device/inode identity and hidden-entry filtering.
+  - Replaced the parent and current placeholder panes with real directory
+    entries and added refresh, cursor bounds and basic directory navigation.
+  - Added a browser unit test covering directories, files, hidden entries,
+    symlinks and missing directories.
+  - Added a CLI directory-start fixture and bumped the development version
+    to 0.2.0.
+  - Verified make test, make sanitize and tam-idol 1.8.0 idol-check.
+
+FAILED
+
+  - An initial build lacked a resolver declaration and one UI status
+    snprintf produced a bounded-length warning under Werror; both were
+    corrected and the suites passed.
+
+HANDOFF
+
+  - Fred should try 0.2.0 directory browsing and accept or report defects.
+  - WHATNOW holds the next sorting/filtering phase.

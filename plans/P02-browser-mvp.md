@@ -1,7 +1,7 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** not started (target version 0.2.0)
+- **Status:** in progress (target version 0.2.0)
 - **Versions:** 0.2.0
 
 ## Goal

@@ -44,6 +44,15 @@ printf '\021' | "$bin" --config-dir "$tmp/config" \
 	fail "piped Ctrl+Q did not quit cleanly"
 [ ! -s "$tmp/err" ] || fail "clean run wrote to stderr"
 
+mkdir -p "$tmp/tree/visible-dir"
+printf 'hello\n' >"$tmp/tree/visible-file"
+printf '\021' | "$bin" --config-dir "$tmp/config" "$tmp/tree" \
+	>"$tmp/tree.out" 2>"$tmp/tree.err" ||
+	fail "directory startup did not quit cleanly"
+[ ! -s "$tmp/tree.err" ] || fail "directory startup wrote to stderr"
+grep -q 'visible-dir' "$tmp/tree.out" ||
+	fail "directory startup did not render a real directory"
+
 mkdir -p "$tmp/bad"
 cat >"$tmp/bad/tam-file.ini" <<'EOF'
 [general]
