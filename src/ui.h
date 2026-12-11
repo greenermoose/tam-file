@@ -22,7 +22,15 @@ struct tf_ui {
 	bool running;
 	bool guidance;
 	bool filtering;
+	bool finding;
+	bool entering_path;
+	bool g_pending;
 	char filter_before[128];
+	char find[128];
+	char path_prompt[PATH_MAX];
+	char history[32][PATH_MAX];
+	size_t history_count;
+	size_t history_index;
 	struct {
 		char path[PATH_MAX];
 		enum tf_sort_mode sort_mode;

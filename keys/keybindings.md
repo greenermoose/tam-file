@@ -21,6 +21,14 @@ changing the built-in meanings.
 - `Ctrl+F` starts an incremental case-insensitive filter. `Enter`
   accepts it and `Escape` cancels it.
 
+## Implemented navigation (0.2.2)
+
+- `h` moves to the parent directory and `l` opens the highlighted directory.
+- `j` / `k` and `Up` / `Down` move the cursor.
+- `gg` moves to the first entry and `G` moves to the last entry.
+- `~` opens the home directory and `-` returns to the previous directory.
+- `/` starts incremental find; `Ctrl+P` starts type-ahead path entry.
+
 ## Planned with later phases
 
 - `Ctrl+F` find, `Ctrl+A` select all, `Ctrl+C` copy, `Ctrl+X` cut,

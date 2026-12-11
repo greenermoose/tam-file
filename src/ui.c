@@ -184,7 +184,17 @@ static void draw_status(struct tf_ui *ui)
 	char view_status[160];
 	struct tf_browser *view = ui->active == 0 ? &ui->parent_browser :
 	                         ui->active == 1 ? &ui->current_browser : NULL;
-	if (ui->filtering && view) {
+	if (ui->entering_path) {
+		snprintf(view_status, sizeof view_status,
+		         "Path: %.90s (Enter open, Esc cancel)",
+		         ui->path_prompt);
+		text = view_status;
+	} else if (ui->finding) {
+		snprintf(view_status, sizeof view_status,
+		         "Find: %.90s (Enter accept, Esc cancel)",
+		         ui->find);
+		text = view_status;
+	} else if (ui->filtering && view) {
 		snprintf(view_status, sizeof view_status,
 		         "Filter: %.90s (Enter accept, Esc cancel)",
 		         view->filter);
@@ -204,8 +214,8 @@ static void draw_status(struct tf_ui *ui)
 		text = view_status;
 	}
 	if (ui->guidance)
-		text = "Keys: Up/Down cursor, Left/Right pane, Enter open, "
-		       "Ctrl+F filter, Ctrl+S sort, Ctrl+Q quit";
+		text = "Keys: h/j/k/l or Up/Down, gg/G, ~, -, / find, "
+		       "Ctrl+P path, Enter open, Ctrl+F filter, Ctrl+S sort";
 	int width = ui->tty->cols;
 	if (width >= 48) {
 		int right_w = 18;
@@ -291,6 +301,9 @@ void tf_ui_init(struct tf_ui *ui, tam_tty_t *tty,
 		ui->startup_dir = resolved;
 	(void)tf_browser_start(&ui->parent_browser, parent,
 	                       cfg->show_hidden);
+	snprintf(ui->history[0], sizeof ui->history[0], "%s", resolved);
+	ui->history_count = 1;
+	ui->history_index = 0;
 	tf_ui_message(ui, "Directory browser");
 	tf_ui_resize(ui);
 }
@@ -436,7 +449,7 @@ static void refresh_browsers(struct tf_ui *ui)
 	ui->cursor[2] = 0;
 }
 
-static void navigate(struct tf_ui *ui, const char *path)
+static void navigate_impl(struct tf_ui *ui, const char *path, bool remember)
 {
 	save_browser_state(ui, &ui->current_browser);
 	save_browser_state(ui, &ui->parent_browser);
@@ -475,6 +488,45 @@ static void navigate(struct tf_ui *ui, const char *path)
 	ui->cursor[1] = 0;
 	ui->cursor[2] = 0;
 	tf_ui_message(ui, resolved);
+	if (remember) {
+		if (ui->history_count > 0 &&
+		    ui->history_index + 1 < ui->history_count)
+			ui->history_count = ui->history_index + 1;
+		if (ui->history_count == 0 ||
+		    strcmp(ui->history[ui->history_count - 1], resolved) != 0) {
+			if (ui->history_count < sizeof ui->history /
+			    sizeof ui->history[0]) {
+				snprintf(ui->history[ui->history_count],
+				         sizeof ui->history[ui->history_count],
+				         "%s", resolved);
+				ui->history_count++;
+			} else {
+				memmove(ui->history, ui->history + 1,
+				        (sizeof ui->history -
+				         sizeof ui->history[0]));
+				snprintf(ui->history[ui->history_count - 1],
+				         sizeof ui->history[0], "%s", resolved);
+			}
+		}
+		ui->history_index = ui->history_count - 1;
+	}
+}
+
+static void navigate(struct tf_ui *ui, const char *path)
+{
+	navigate_impl(ui, path, true);
+}
+
+static void history_back(struct tf_ui *ui)
+{
+	if (!ui || ui->history_count == 0)
+		return;
+	if (ui->history_index == 0) {
+		tf_ui_message(ui, "No earlier directory");
+		return;
+	}
+	ui->history_index--;
+	navigate_impl(ui, ui->history[ui->history_index], false);
 }
 
 static void move_cursor(struct tf_ui *ui, int delta)
@@ -492,10 +544,115 @@ static void move_cursor(struct tf_ui *ui, int delta)
 	ui->cursor[i] = n;
 }
 
+static bool ascii_find_match(const char *name, const char *find)
+{
+	if (!name || !find)
+		return false;
+	if (!*find)
+		return true;
+	size_t name_len = strlen(name);
+	size_t find_len = strlen(find);
+	if (find_len > name_len)
+		return false;
+	for (size_t i = 0; i + find_len <= name_len; i++) {
+		size_t j;
+		for (j = 0; j < find_len; j++) {
+			unsigned char nc =
+				(unsigned char)name[i + j];
+			unsigned char fc =
+				(unsigned char)find[j];
+			if (nc >= 'A' && nc <= 'Z')
+				nc += 32;
+			if (fc >= 'A' && fc <= 'Z')
+				fc += 32;
+			if (nc != fc)
+				break;
+		}
+		if (j == find_len)
+			return true;
+	}
+	return false;
+}
+
+static void update_find(struct tf_ui *ui)
+{
+	struct tf_browser *browser = ui->active == 0 ?
+		&ui->parent_browser : &ui->current_browser;
+	for (size_t i = 0; i < browser->visible_count; i++) {
+		const struct tf_browser_entry *entry =
+			tf_browser_get(browser, i);
+		if (entry && ascii_find_match(entry->name, ui->find)) {
+			ui->cursor[ui->active] = (int)i;
+			return;
+		}
+	}
+}
+
 void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 {
 	if (!ui || !ev)
 		return;
+	if (ui->entering_path) {
+		if (ev->type == TAM_KEY_ENTER) {
+			ui->entering_path = false;
+			navigate(ui, ui->path_prompt);
+			return;
+		}
+		if (ev->type == TAM_KEY_ESC) {
+			ui->entering_path = false;
+			tf_ui_message(ui, "Path cancelled");
+			return;
+		}
+		if (ev->type == TAM_KEY_BACKSPACE) {
+			size_t len = strlen(ui->path_prompt);
+			if (len)
+				ui->path_prompt[len - 1] = '\0';
+			tf_ui_message(ui, ui->path_prompt);
+			return;
+		}
+		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		    ev->codepoint >= 32 && ev->codepoint < 127) {
+			size_t len = strlen(ui->path_prompt);
+			if (len + 1 < sizeof ui->path_prompt) {
+				ui->path_prompt[len] = (char)ev->codepoint;
+				ui->path_prompt[len + 1] = '\0';
+				tf_ui_message(ui, ui->path_prompt);
+			}
+			return;
+		}
+		return;
+	}
+	if (ui->finding) {
+		if (ev->type == TAM_KEY_ENTER) {
+			ui->finding = false;
+			tf_ui_message(ui, "Find accepted");
+			return;
+		}
+		if (ev->type == TAM_KEY_ESC) {
+			ui->finding = false;
+			ui->find[0] = '\0';
+			tf_ui_message(ui, "Find cancelled");
+			return;
+		}
+		if (ev->type == TAM_KEY_BACKSPACE) {
+			size_t len = strlen(ui->find);
+			if (len)
+				ui->find[len - 1] = '\0';
+			update_find(ui);
+			return;
+		}
+		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		    ev->codepoint >= 32 && ev->codepoint < 127) {
+			size_t len = strlen(ui->find);
+			if (len + 1 < sizeof ui->find) {
+				ui->find[len] = (char)ev->codepoint;
+				ui->find[len + 1] = '\0';
+				update_find(ui);
+			}
+			return;
+		}
+		return;
+	}
 	if (ui->filtering) {
 		struct tf_browser *browser = ui->active == 0 ?
 			&ui->parent_browser : &ui->current_browser;
@@ -578,6 +735,27 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 		tf_ui_message(ui, "Filter");
 		return;
 	}
+	if (named("Ctrl+P", ev)) {
+		ui->entering_path = true;
+		ui->path_prompt[0] = '\0';
+		tf_ui_message(ui, "Path");
+		return;
+	}
+	if (named("/", ev)) {
+		ui->finding = true;
+		ui->find[0] = '\0';
+		tf_ui_message(ui, "Find");
+		return;
+	}
+	if (bare(ev, TAM_KEY_CHAR) && ev->codepoint == '~') {
+		const char *home = getenv("HOME");
+		navigate(ui, home && *home ? home : "/");
+		return;
+	}
+	if (bare(ev, TAM_KEY_CHAR) && ev->codepoint == '-') {
+		history_back(ui);
+		return;
+	}
 	if (tf_action_matches(ui->cfg, TF_ACT_OPEN, ev) ||
 	    named("Ctrl+O", ev)) {
 		struct tf_browser *browser = ui->active == 0 ?
@@ -598,6 +776,81 @@ void tf_ui_key(struct tf_ui *ui, const tam_key_event_t *ev)
 			tf_ui_message(ui, "File opening arrives in 0.2.3");
 		}
 		return;
+	}
+	if (bare(ev, TAM_KEY_CHAR)) {
+		switch (ev->codepoint) {
+		case 'j':
+			move_cursor(ui, 1);
+			ui->g_pending = false;
+			return;
+		case 'k':
+			move_cursor(ui, -1);
+			ui->g_pending = false;
+			return;
+		case 'h': {
+			const char *path = ui->current_browser.path;
+			if (path) {
+				char parent[PATH_MAX];
+				snprintf(parent, sizeof parent, "%s", path);
+				size_t len = strlen(parent);
+				while (len > 1 && parent[len - 1] == '/')
+					parent[--len] = '\0';
+				if (len > 1) {
+					char *slash = strrchr(parent, '/');
+					if (slash)
+						*slash = '\0';
+					if (*parent == '\0')
+						snprintf(parent, sizeof parent, "/");
+				} else
+					snprintf(parent, sizeof parent, "/");
+				navigate(ui, parent);
+			}
+			ui->g_pending = false;
+			return;
+		}
+		case 'l': {
+			struct tf_browser *browser =
+				ui->active == 0 ? &ui->parent_browser :
+				&ui->current_browser;
+			const char *name =
+				browser_name(browser, ui->cursor[ui->active]);
+			if (name) {
+				const struct tf_browser_entry *entry =
+					tf_browser_get(browser,
+					               (size_t)ui->cursor[ui->active]);
+				if (entry &&
+				    entry->kind == TF_ENTRY_DIRECTORY) {
+					char path[PATH_MAX];
+					if (snprintf(path, sizeof path, "%s/%s",
+					             browser->path, name) <
+					    (int)sizeof path)
+						navigate(ui, path);
+				}
+			}
+			ui->g_pending = false;
+			return;
+		}
+		case 'g':
+			if (ui->g_pending) {
+				ui->cursor[ui->active] = 0;
+				ui->g_pending = false;
+			} else
+				ui->g_pending = true;
+			return;
+		case 'G': {
+			size_t count = ui->active == 0 ?
+				ui->parent_browser.visible_count :
+				ui->active == 1 ?
+				ui->current_browser.visible_count : 0;
+			ui->cursor[ui->active] =
+				count ? (int)count - 1 : 0;
+			ui->g_pending = false;
+			return;
+		}
+		default:
+			ui->g_pending = false;
+			break;
+		}
 	}
 	if (bare(ev, TAM_KEY_UP)) {
 		move_cursor(ui, -1);

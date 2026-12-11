@@ -1,8 +1,8 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** in progress (target version 0.2.1)
-- **Versions:** 0.2.0, 0.2.1
+- **Status:** in progress (target versions 0.2.0–0.2.2)
+- **Versions:** 0.2.0, 0.2.1, 0.2.2
 
 ## Goal
 
@@ -19,8 +19,13 @@ opening.
   - Sorting (natural, alphabetical, size, mtime, extension) with
     directories first and per-folder sort/filter persistence.
   - Incremental case-insensitive filtering with cursor-safe empty results.
+
+- **0.2.2:**
   - Navigation (`h`/`j`/`k`/`l`, arrows, `gg`/`G`, `~`, `-`), incremental
-    filter, and find.
+    find, and parent/current pane movement.
+  - Type-ahead path entry and capped directory history.
+
+- **0.2.3:**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.
 
