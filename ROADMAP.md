@@ -13,12 +13,12 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **PH01** | 0.1.0 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P01-foundation.md](plans/P01-foundation.md) | Done |
-| **PH02** | 0.2.0 | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P02-browser-mvp.md](plans/P02-browser-mvp.md) | Planned |
-| **PH03** | 0.3.0 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P03-async-file-ops.md](plans/P03-async-file-ops.md) | Planned |
-| **PH04** | 0.4.0 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P04-previews-and-search.md](plans/P04-previews-and-search.md) | Planned |
-| **PH05** | 0.5.0 | Multi-tab workspace, FreeDesktop Trash, `--chooser-file`, `which-key` overlay | [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md) | Planned |
-| **PH06** | 1.0.0 | Tamlinux divergence (`tam-edit`/`tam-grid`/`tam-clif` hooks, git/mount), 100k-entry hardening | [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md) | Planned |
+| **PH01** | 0.1.0–0.1.1 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P01-foundation.md](plans/P01-foundation.md) | Done |
+| **PH02** | 0.2.0–0.2.3 | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P02-browser-mvp.md](plans/P02-browser-mvp.md) | Planned |
+| **PH03** | 0.3.0–0.3.3 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P03-async-file-ops.md](plans/P03-async-file-ops.md) | Planned |
+| **PH04** | 0.4.0–0.4.3 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P04-previews-and-search.md](plans/P04-previews-and-search.md) | Planned |
+| **PH05** | 0.5.0–0.5.3 | Multi-tab workspace, FreeDesktop Trash, `--chooser-file`, `which-key` overlay | [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md) | Planned |
+| **PH06** | 0.6.0–1.0.0 | Tamlinux divergence (`tam-edit`/`tam-grid`/`tam-clif` hooks, git/mount), 100k-entry hardening | [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md) | Planned |
 
 ## Decided
 
@@ -37,41 +37,57 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 ## Phases and milestones
 
-### Phase PH01: Foundation and three-pane compositor (0.1.0) — [P01-foundation.md](plans/P01-foundation.md)
+### Phase PH01: Foundation and three-pane compositor (0.1.0–0.1.1) — [P01-foundation.md](plans/P01-foundation.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan tests, `tam_ini` config, `tam_tty` 3-pane Miller-column shell | Done |
+| **0.1.1** | Rebuild and acceptance against the libtam 0.20.7 floor; preserve the foundation build and test baseline | Done (2026-12-03) |
 
-### Phase PH02: Directory browser and navigation MVP (0.2.0) — [P02-browser-mvp.md](plans/P02-browser-mvp.md)
-
-| Version | Milestone | Status |
-| --- | --- | --- |
-| **0.2.0** | Incremental directory scanner, sorting/filtering, navigation, file opener rules, `--cwd-file` | Planned |
-
-### Phase PH03: Async file operations and task scheduler (0.3.0) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
+### Phase PH02: Directory browser and navigation MVP (0.2.0–0.2.3) — [P02-browser-mvp.md](plans/P02-browser-mvp.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Selection and yank/cut registers, background task scheduler/overlay, `tam_fs_tree` copy/move/delete | Planned |
+| **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | Planned |
+| **0.2.1** | Sorting and filtering; natural/alphabetical/size/mtime/extension modes, dirs-first, and per-folder view/sort persistence | Planned |
+| **0.2.2** | Navigation and history: arrows, h/j/k/l, gg/G, ~, -, type-ahead path entry, incremental find, and parent/current pane movement | Planned |
+| **0.2.3** | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
 
-### Phase PH04: Previews, external search, and bulk rename (0.4.0) — [P04-previews-and-search.md](plans/P04-previews-and-search.md)
-
-| Version | Milestone | Status |
-| --- | --- | --- |
-| **0.4.0** | Cancellable preview pane (dir/text/archive/image), `fzf`/`zoxide`/`fd`/`rg` hooks, atomic bulk rename | Planned |
-
-### Phase PH05: Multi-tab, trash, chooser, and customization (0.5.0) — [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md)
+### Phase PH03: Async file operations and task scheduler (0.3.0–0.3.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.5.0** | Multi-tab workspace, FreeDesktop Trash, `--chooser-file` picker mode, prefix hint overlay | Planned |
+| **0.3.0** | Selection model: Space, visual range, select all, invert, and cross-directory yank/cut registers | Planned |
+| **0.3.1** | Worker queue and task-manager overlay: progress, notification pipe, cancellation, and error presentation | Planned |
+| **0.3.2** | `tam_fs_tree` copy/move and no-overwrite conflict handling, including reflink/extent sharing and rollback on partial failure | Planned |
+| **0.3.3** | Delete, mkdir, chmod, and symlink operations plus permanent-delete fixtures that never follow symlinks or cross filesystems | Planned |
 
-### Phase PH06: Tamlinux divergence and v1.0.0 hardening (1.0.0) — [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md)
+### Phase PH04: Previews, external search, and bulk rename (0.4.0–0.4.3) — [P04-previews-and-search.md](plans/P04-previews-and-search.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.0** | `tam-edit`/`tam-grid`/`tam-clif` handoff, built-in git/mount status, 100k-entry stress/fuzz/benchmarks | Planned |
+| **0.4.0** | Native directory and UTF-8/binary-safe text previews with caching, scrolling, cancellation, and stale-job discard | Planned |
+| **0.4.1** | Archive/PDF/media metadata and optional terminal image previews through `tam_exec`, with text fallback and a shared thumbnail cache | Planned |
+| **0.4.2** | External search and jump delegation for `fd`, `rg`, `fzf`, and `zoxide`, including clean text fallbacks when tools are absent | Planned |
+| **0.4.3** | Bulk rename by opening selected paths in `$EDITOR` (`tam-edit`), validating collisions/cycles, and applying the set atomically | Planned |
+
+### Phase PH05: Multi-tab, trash, chooser, and customization (0.5.0–0.5.3) — [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.5.0** | Multi-tab workspace: tabs 1-9, open/close/cycle, and per-tab current-directory/navigation state | Planned |
+| **0.5.1** | FreeDesktop Trash support under `~/.local/share/Trash`, restore metadata, cross-filesystem moves, and permanent delete | Planned |
+| **0.5.2** | `--chooser-file` mode with a stable CLI output contract and `xdg-desktop-portal` / `tam_portal` integration | Planned |
+| **0.5.3** | `which-key` prefix hints, documented keymap loading, and optional Vim chords supplied only through `keymap.ini` | Planned |
+
+### Phase PH06: Tamlinux divergence and v1.0.0 hardening (0.6.0–1.0.0) — [P06-divergence-and-hardening.md](plans/P06-divergence-and-hardening.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.6.0** | Tamlinux handoff contracts for `tam-edit`, `tam-grid`, `tam-view`, and `tam-clif` with context-safe return behavior | Planned |
+| **0.6.1** | Lightweight built-in git status and mount/unmount views; no Lua runtime, DDS server, VFS abstraction, or Windows code | Planned |
+| **0.6.2** | 100k-entry stress, ASan/UBSan fuzz coverage, cancellation/load regressions, and cold-start/RSS measurement | Planned |
+| **1.0.0** | Recorded benchmark corpus and final Fred daily-use acceptance across terminal and Linux VT workflows | Planned |
 
 ## How a milestone is done
 
