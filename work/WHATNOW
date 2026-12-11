@@ -10,9 +10,8 @@ STATE
 
   The PH06 integration names tam-grid as the spreadsheet handoff target.
 
-  0.2.1 on dev: W9 adds sorting and incremental filtering to the
-  directory browser. Sort modes cover name, natural, size, mtime and
-  extension; directories remain first and per-folder state persists.
+  0.2.2 on dev: W10 adds navigation and history to the directory browser.
+  h/j/k/l, gg/G, ~, -, / find and Ctrl+P path entry are implemented.
 
   Version 0.1.0 on branch dev. The repository follows the tam-idol
   1.5.0 standard: phases PH01-PH06 link to plans P01-P06, and keys/
@@ -28,16 +27,16 @@ STATE
 
 NEXT
 
-  1. Wait for Fred to try 0.2.1 sorting/filtering and accept or report
-     defects.
-  2. After acceptance, implement 0.2.2 navigation/history from P02, then
-     keep make, make test, make sanitize and idol-check passing.
+  1. Verify 0.2.2 navigation/history with make test and make sanitize.
+  2. Run idol-check and add the public work record.
+  3. Wait for Fred to try 0.2.2 navigation/history and accept or report
+     defects; keep 0.2.1 acceptance separate from this 0.2.2 trial.
 
 
 WAITING FOR FRED
 
-  - Try 0.2.1 in a terminal. Confirm Ctrl+S sort cycling, Ctrl+F live
-    filtering, empty-filter behavior, cursor bounds and per-folder state.
+  - Try 0.2.2 in a terminal. Confirm h/j/k/l, gg/G, ~, -, / find,
+    Ctrl+P path entry, cursor bounds and directory-history behavior.
 
 
 WATCH OUT

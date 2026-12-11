@@ -1,0 +1,29 @@
+W10 NAVIGATION AND HISTORY
+
+Date: 2026-12-11
+AI harness: GitHub Copilot CLI 1.0.124
+AI model: auto
+Commits: 861c52e
+Continues: W9
+
+GUIDANCE
+
+  Fred: "Do the work"
+
+DONE
+
+  - Added h/j/k/l cursor and pane navigation.
+  - Added gg/G first/last movement and ~ home navigation.
+  - Added capped directory history with - previous-directory navigation.
+  - Added / incremental find and Ctrl+P type-ahead path entry.
+  - Added focused test coverage for cursor, find, path entry and history.
+  - Bumped VERSION to 0.2.2 and updated P02, ROADMAP and keybindings.
+
+FAILED
+
+  - None in the implementation pass.
+
+HANDOFF
+
+  - make test, make sanitize and idol-check pass.
+  - Fred should try 0.2.2 navigation/history in a terminal.
