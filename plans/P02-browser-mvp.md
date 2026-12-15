@@ -1,8 +1,9 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** in progress (target versions 0.2.0–0.2.2)
-- **Versions:** 0.2.0, 0.2.1, 0.2.2
+- **Status:** in progress. 0.2.0–0.2.2 built 2026-12-11 and waiting for
+  Fred to try them; 0.2.3 is next
+- **Versions:** 0.2.0, 0.2.1, 0.2.2, 0.2.3
 
 ## Goal
 
