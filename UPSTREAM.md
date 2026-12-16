@@ -21,3 +21,8 @@ One section per piece, newest last:
 Add the project's copyright notice to `COPYRIGHT` in the same commit.
 When upstream fixes a bug in code we took, check whether our copy has
 the same bug, and record what we did in `bugs/`.
+
+## Research index
+
+[File browser survey, 2026-12-16](upstream/2026-12-16-file-browsers.md)
+points to design notes in ideas/. No code taken.

@@ -7,3 +7,8 @@ yazi      https://github.com/sxyazi/yazi                      ~/Code/yazi      m
 # folio: no local clone; ideas from GitHub README + file listing (main branch,
 # 571 commits, https://github.com/omacom/folio). Starter notes checked against
 # source before acting.
+
+mc        https://github.com/MidnightCommander/mc.git         ~/Code/mc        master  full
+
+# Documentation only (no managed clones): nnn, vifm, dolphin.
+# See the matching .md files for project and manual links.

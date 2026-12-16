@@ -51,8 +51,13 @@ HOW DEEP THESE NOTES GO
 
 IN THIS REPOSITORY
 
-  yazi.md   ideas from Yazi, each with a verdict (pure C17, minimal
-            dependencies, libtam-only linkage, and first-class Linux
-            virtual console support)
+  synthesis.md   start here for comparisons and proposed trials
+  yazi.md        Miller columns, tasks and previews
+  folio.md       desktop workflows and picker
+  mc.md          Midnight Commander actions, search results and comparison
+  nnn.md         selections across folders and compact contexts
+  vifm.md        finding and filtering in individual views
+  dolphin.md     selection feedback and split views
 
-  sources lists yazi; pull with tools/pull-references.
+  sources tracks Yazi and Midnight Commander. The other four are
+  reading notes only. Use tools/pull-references --list to see local heads.
