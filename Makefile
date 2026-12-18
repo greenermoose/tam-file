@@ -8,6 +8,14 @@
 #   make uninstall  remove what install put there
 #   make clean      remove build/
 
+LUA ?= lua
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 B ?= build
@@ -18,7 +26,7 @@ VERSION := $(shell tr -d '[:space:]' < VERSION)
 # from that version tam.h leaves feature macros to the program.
 LIBTAM_MIN = 0.20.7
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
-ifeq ($(filter clean uninstall,$(MAKECMDGOALS)),)
+ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
 LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && echo yes)
 ifeq ($(LIBTAM_OK),)
 $(error tam-file needs libtam $(LIBTAM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
@@ -38,9 +46,13 @@ MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_config test_layout test_browser test_ui
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
-.PHONY: all check test sanitize install uninstall clean
+.PHONY: all _all check _check test sanitize _sanitize install _install uninstall _uninstall clean _clean
 
-all: $(B)/tam-file
+all:
+	+@$(RUN_SESSION) "tam-file: all" $(MAKE) --no-print-directory _all
+
+_all:
+	+@$(RUN_STAGE) "Build tam-file" $(MAKE) --no-print-directory $(B)/tam-file
 
 $(B)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
@@ -54,26 +66,44 @@ $(B)/tests/%: tests/%.c $(CORE_OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
 
 # Run every test against the build in $(B).
-check: $(B)/tam-file $(TEST_BINS)
-	@for t in $(TEST_BINS); do echo "Running $$t"; "$$t" || exit 1; done
-	@TAM_FILE_SANITIZE="$(TAM_FILE_SANITIZE)" sh tests/cli.sh "$(B)/tam-file" "$(VERSION)"
+check:
+	+@$(RUN_SESSION) "tam-file: check" $(MAKE) --no-print-directory _check
 
-test: check
+_check:
+	+@$(RUN_STAGE) "Build tam-file and tests" $(MAKE) --no-print-directory $(B)/tam-file $(TEST_BINS)
+	@$(RUN_STAGE) "Unit tests" sh -c 'for t in "$$@"; do echo "Running $$t"; "$$t" || exit 1; done' _ $(TEST_BINS)
+	@$(RUN_STAGE) "CLI tests" env TAM_FILE_SANITIZE="$(TAM_FILE_SANITIZE)" sh tests/cli.sh "$(B)/tam-file" "$(VERSION)"
+
+test:
+	+@$(RUN_SESSION) "tam-file: test" $(MAKE) --no-print-directory _check
 
 SAN = $(B)/sanitize
 sanitize:
-	$(MAKE) B=$(SAN) \
+	+@$(RUN_SESSION) "tam-file: sanitize" $(MAKE) --no-print-directory _sanitize
+
+_sanitize:
+	+@$(MAKE) --no-print-directory B=$(SAN) \
 		CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
 		LDFLAGS="-fsanitize=address,undefined" \
-		TAM_FILE_SANITIZE=1 check
+		TAM_FILE_SANITIZE=1 _check
 
-install: $(B)/tam-file
-	install -Dm755 $(B)/tam-file $(DESTDIR)$(BINDIR)/tam-file
+install:
+	+@$(RUN_SESSION) "tam-file: install" $(MAKE) --no-print-directory _install
+
+_install:
+	+@$(RUN_STAGE) "Build tam-file" $(MAKE) --no-print-directory $(B)/tam-file
+	@$(RUN_STAGE) "Install tam-file" install -Dm755 $(B)/tam-file $(DESTDIR)$(BINDIR)/tam-file
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/tam-file
+	+@$(RUN_SESSION) "tam-file: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-file" rm -f $(DESTDIR)$(BINDIR)/tam-file
 
 clean:
-	rm -rf build
+	+@$(RUN_SESSION) "tam-file: clean" $(MAKE) --no-print-directory _clean
+
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf build
 
 -include $(MAIN_OBJ:.o=.d) $(CORE_OBJS:.o=.d)

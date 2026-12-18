@@ -16,8 +16,8 @@ browser work; sorting/filtering are being refined. File opening and later
 file operations come in later versions; see ROADMAP.md for the phased
 design and plan.
 
-Follows the tam-idol 1.5.1 standard
-(https://github.com/greenermoose/tam-idol).
+Follows the tam-idol 1.8.1 standard.
+(https://github.com/greenermoose/tam-idol)
 
 
 DESIGN PHILOSOPHY
