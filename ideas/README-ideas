@@ -61,3 +61,21 @@ IN THIS REPOSITORY
 
   sources tracks Yazi and Midnight Commander. The other four are
   reading notes only. Use tools/pull-references --list to see local heads.
+
+
+THE 83-PROGRAM SURVEY (2026-12-19)
+
+  programs/<slug>.md holds one detailed report for each of the 83
+  terminal file managers in linux-file-managers-2026-12-19.csv
+  (research: linux-file-managers-research-2026-12-19.md). The four
+  programs that already had a file above (yazi, mc, nnn, vifm) were
+  expanded in place instead of duplicated; folio.md and dolphin.md
+  are GUI-boundary references and are not among the 83. The 6
+  GUI-boundary and 40 adjacent-tool CSV rows have no report.
+
+  Each report adds an Evidence section grading its basis:
+  source-read (local clone read), docs-read (primary docs/manual),
+  README-only (upstream README claims), or secondary (historical /
+  no primary source), checked 2026-12-19. Unverified fields say so.
+  Nothing was run-tested; size/performance figures are
+  project-reported unless a report says otherwise.

@@ -46,6 +46,25 @@ these are starter notes from the GitHub README and file listing (main branch,
 - **Per-folder sort and view persistence** — consider (PH02, 0.2.0).
   Folio remembers view mode and sort per folder; tam-file's INI config
   can store this.
+- **Type-to-filter here, `/` to search below** — adopt (PH02/PH04).
+  The README separates "show only what matches here" (typed name) from
+  `/` "search here and below". That split is exactly tam-file's Find
+  (visible entries) vs Filter distinction, with recursive results as
+  the PH04 Panelize-style list; naming the two gestures differently
+  stops a filtered-hidden file looking deleted.
+- **List view opens folders in place as a tree** — consider (PH04,
+  0.4.0). Expanding in place keeps context without a navigation jump;
+  in tam-file this is a preview-pane or overlay treatment, not a
+  second navigation model, and must stay read-only until selection
+  semantics are settled (synthesis, second trial).
+- **`?` opens every other shortcut** — consider (PH05, 0.5.0). A
+  cheat-sheet overlay is the GUI form of tam-file's planned which-key
+  overlay; discoverability without a manual, on a VT too.
+- **Chooser details worth copying** — adopt (PH05, 0.5.0). Save dialogs
+  pre-select the name to save under (extension only), app-supplied
+  filters sit by the view buttons, and the dialog states plainly what
+  it leaves out (app-specific choices keep their defaults). tam-file's
+  `--chooser-file` contract should publish the same exclusions.
 
 ## Things to avoid
 
@@ -82,3 +101,17 @@ these are starter notes from the GitHub README and file listing (main branch,
 - `src/thumbnails.cpp` — freedesktop thumbnail cache integration.
 - `bin/build`, `CMakeLists.txt` — build system (for reference only; tam-file
   uses Make).
+
+## Evidence
+
+- Grade: **docs-read** (checked 2026-12-19). The upstream README was
+  read this run (raw `README.md` on `main`: three views, Space previews,
+  sidebar, right-click actions, split, plugins, chooser, key table,
+  C++/Qt Quick, MIT); the repo page was also fetched. No local clone:
+  `sources` lists none, and per-file claims above (backend, previewer,
+  fileops, plugins, chooser, thumbnails) rest on the earlier
+  file-listing pass (571 commits) — starter notes to re-check against
+  source before acting on any one of them, per `README-ideas`.
+- Gaps: commit count and per-file behaviour not re-verified this run;
+  no runtime testing. Folio is a GUI-boundary reference for tam-file,
+  not one of the 83 terminal programs in the 2026-12-19 survey.
