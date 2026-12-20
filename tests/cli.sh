@@ -66,10 +66,13 @@ grep -q 'unknown key' "$tmp/bad.err" || fail "config error is not named"
 
 if [ "${TAM_FILE_SANITIZE:-}" != 1 ] &&
 	command -v readelf >/dev/null 2>&1; then
-	needed=$(readelf -d "$bin" |
-		sed -n 's/.*NEEDED[^[]*\[\([^]]*\)\].*/\1/p')
+	needed=$(LC_ALL=C readelf -d "$bin" |
+		sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p')
 	[ -n "$needed" ] || fail "readelf found no dynamic dependencies"
-	if printf '%s\n' "$needed" | grep -qv '^libc\.so\.6$'; then
+	[ "$(printf '%s\n' "$needed" | wc -l)" -eq 1 ] ||
+		fail "binary links more than one library: $needed"
+	if ! printf '%s\n' "$needed" |
+		LC_ALL=C grep -Eq '^(libc\.so|libc\.so\.[0-9]+|libc\.musl-[A-Za-z0-9_-]+\.so\.[0-9]+)$'; then
 		fail "binary links a library other than libc: $needed"
 	fi
 fi

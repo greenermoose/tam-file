@@ -1,0 +1,41 @@
+W12 MUSL LINKAGE CHECKS
+
+Date: 2026-12-20
+AI harness: agy 1.6.1
+AI model: gemini-helium-high
+Commits: see git log (this record is in the same commit)
+
+GUIDANCE
+
+  Fred: "Complete the tam-file and tam-ring portion of the Slice 4
+  follow-up for Tamlinux 0.8.9, Plan 79, K87. Investigate the libc.so
+  assumptions in both CLI test suites. Correct the checks to recognize
+  legitimate musl linkage while preserving their dependency restrictions.
+  Verify on Void glibc, Void musl, Alpine and Arch. Use a separate dated
+  void-linkage report. Commit your work and stop for coordinator review."
+
+  Fred: "1 alpine 3.25 is fine / 2 bump VERSION"
+
+DONE
+
+  - Updated tests/cli.sh to parse (NEEDED) under LC_ALL=C, require exactly
+    one dynamic dependency, and accept only libc.so (Void musl),
+    libc.so.<digits> (glibc), or libc.musl-<arch>.so.<digits> (Alpine
+    musl) via an anchored POSIX ERE.
+  - Bumped VERSION to 0.2.3 and updated ROADMAP.md current version line.
+    Planned milestone rows are left unchanged.
+  - Verified make test and make sanitize on Arch Linux (libc.so.6), and
+    built and tested against Void glibc (libc.so.6), Void musl (libc.so),
+    and Alpine 3.25.1 (libc.musl-x86_64.so.1) in disposable containers.
+  - Verified 12 synthetic readelf stub cases (4 accept, 8 reject) on both
+    Arch (GNU grep) and Alpine 3.25.1 (BusyBox grep).
+
+FAILED
+
+  - Initial container runs lacked lua55/lua5.5 for libtam compose codegen
+    and linux-headers on Alpine; reran with those packages installed.
+  - Void minimal images lacked tar; unpacked clean snapshots on the host.
+
+HANDOFF
+
+  - Ready for coordinator review on dev. No stage moves performed.

@@ -3,10 +3,16 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W11
+Updated: 2026-12-20, with W12
 
 
 STATE
+
+  0.2.3 on dev (W12): tests/cli.sh recognizes Void musl (libc.so) and
+  Alpine musl (libc.musl-<arch>.so.<digits>) alongside glibc libc.so.N,
+  requires exactly one NEEDED entry under LC_ALL=C, and keeps non-libc
+  dependencies rejected. Verified on Arch, Void glibc, Void musl, and
+  Alpine 3.25.1 (including synthetic readelf stub matrix).
 
   Adopted tam-idol 1.8.1 standard (W11): added tools/make-timer.lua and
   wired Makefile targets to the 1.8.0 Make script timing standard.
