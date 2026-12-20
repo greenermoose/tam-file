@@ -66,8 +66,10 @@ grep -q 'unknown key' "$tmp/bad.err" || fail "config error is not named"
 
 if [ "${TAM_FILE_SANITIZE:-}" != 1 ] &&
 	command -v readelf >/dev/null 2>&1; then
-	needed=$(LC_ALL=C readelf -d "$bin" |
-		sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p')
+	rc=0
+	LC_ALL=C readelf -d "$bin" >"$tmp/dynamic" || rc=$?
+	[ "$rc" -eq 0 ] || fail "readelf -d exited $rc"
+	needed=$(sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p' "$tmp/dynamic")
 	[ -n "$needed" ] || fail "readelf found no dynamic dependencies"
 	[ "$(printf '%s\n' "$needed" | wc -l)" -eq 1 ] ||
 		fail "binary links more than one library: $needed"

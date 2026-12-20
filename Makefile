@@ -73,6 +73,9 @@ _check:
 	+@$(RUN_STAGE) "Build tam-file and tests" $(MAKE) --no-print-directory $(B)/tam-file $(TEST_BINS)
 	@$(RUN_STAGE) "Unit tests" sh -c 'for t in "$$@"; do echo "Running $$t"; "$$t" || exit 1; done' _ $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests" env TAM_FILE_SANITIZE="$(TAM_FILE_SANITIZE)" sh tests/cli.sh "$(B)/tam-file" "$(VERSION)"
+ifneq ($(TAM_FILE_SANITIZE),1)
+	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-file" "$(VERSION)"
+endif
 
 test:
 	+@$(RUN_SESSION) "tam-file: test" $(MAKE) --no-print-directory _check
