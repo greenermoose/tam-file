@@ -2,8 +2,8 @@
 
 - **Phase:** PH02
 - **Status:** in progress. 0.2.0–0.2.2 built 2026-12-11 and waiting for
-  Fred to try them; 0.2.3 is next
-- **Versions:** 0.2.0, 0.2.1, 0.2.2, 0.2.3
+  Fred to try them. The file opener remains planned.
+- **Versions:** 0.2.0–0.2.2. Linkage tests used 0.2.3 and 0.2.4.
 
 ## Goal
 
@@ -26,7 +26,7 @@ opening.
     find, and parent/current pane movement.
   - Type-ahead path entry and capped directory history.
 
-- **0.2.3:**
+- **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.
 

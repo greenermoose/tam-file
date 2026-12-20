@@ -14,7 +14,7 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.1.0–0.1.1 | Build/sanitizer harness, INI config, and three-pane Miller-column compositor | [P01-foundation.md](plans/P01-foundation.md) | Done |
-| **PH02** | 0.2.0–0.2.3 | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P02-browser-mvp.md](plans/P02-browser-mvp.md) | In progress |
+| **PH02** | 0.2.x | Directory scanner, sorting/filtering, navigation, file opener, `--cwd-file` (MVP) | [P02-browser-mvp.md](plans/P02-browser-mvp.md) | In progress |
 | **PH03** | 0.3.0–0.3.3 | Multi-select, yank/cut/paste, async task scheduler, `tam_fs_tree` mutations | [P03-async-file-ops.md](plans/P03-async-file-ops.md) | Planned |
 | **PH04** | 0.4.0–0.4.3 | Previewer pipeline, `fd`/`rg`/`fzf`/`zoxide` integration, bulk rename | [P04-previews-and-search.md](plans/P04-previews-and-search.md) | Planned |
 | **PH05** | 0.5.0–0.5.3 | Multi-tab workspace, FreeDesktop Trash, `--chooser-file`, `which-key` overlay | [P05-tabs-trash-chooser.md](plans/P05-tabs-trash-chooser.md) | Planned |
@@ -44,14 +44,15 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan tests, `tam_ini` config, `tam_tty` 3-pane Miller-column shell | Done |
 | **0.1.1** | Rebuild and acceptance against the libtam 0.20.7 floor; preserve the foundation build and test baseline | Done (2026-12-03) |
 
-### Phase PH02: Directory browser and navigation MVP (0.2.0–0.2.3) — [P02-browser-mvp.md](plans/P02-browser-mvp.md)
+### Phase PH02: Directory browser and navigation MVP (0.2.x) — [P02-browser-mvp.md](plans/P02-browser-mvp.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | Built (2026-12-11); Fred's trial pending |
 | **0.2.1** | Sorting and filtering; natural/alphabetical/size/mtime/extension modes, dirs-first, and per-folder view/sort persistence | Built (2026-12-11); Fred's trial pending |
 | **0.2.2** | Navigation and history: arrows, h/j/k/l, gg/G, ~, -, type-ahead path entry, incremental find, and parent/current pane movement | Built (2026-12-11); Fred's trial pending |
-| **0.2.3** | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
+| **0.2.3–0.2.4** | musl linkage and readelf failure checks | Done |
+| Unassigned | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
 
 ### Phase PH03: Async file operations and task scheduler (0.3.0–0.3.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
 

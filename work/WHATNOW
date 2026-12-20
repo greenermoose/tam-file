@@ -3,7 +3,7 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-20, with W13
+Updated: 2026-12-20, with W14
 
 
 STATE
@@ -42,9 +42,7 @@ STATE
 
 NEXT
 
-  1. Verify 0.2.2 navigation/history with make test and make sanitize.
-  2. Run idol-check and add the public work record.
-  3. Wait for Fred to try 0.2.2 navigation/history and accept or report
+  1. Wait for Fred to try 0.2.2 navigation/history and accept or report
      defects; keep 0.2.1 acceptance separate from this 0.2.2 trial.
 
 
