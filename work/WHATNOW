@@ -10,7 +10,7 @@ STATE
 
   0.2.5 on dev (W15): --binds prints the keys in effect, for tam-keys.
   src/binds.c follows the key order in src/ui.c; change both together.
-  Not installed.
+  Installed in ~/.local/bin on bosgame.
 
   0.2.4 on dev (W13): tests/cli.sh checks readelf -d exit status before
   parsing NEEDED output (rejects valid libc lines followed by exit 1),
