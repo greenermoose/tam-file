@@ -4,6 +4,7 @@
  *
  * Exit status: 0 done, 1 a config or runtime error, 2 a usage error.
  */
+#include "binds.h"
 #include "config.h"
 #include "ui.h"
 
@@ -37,6 +38,7 @@ static void usage(FILE *fp)
 		"                    $XDG_CONFIG_HOME/tamlinux/tam-file/"
 		"tam-file.ini\n"
 		"  --config-dir DIR  load all three INI files from DIR\n"
+		"  --binds           print the keys in effect, tab-separated\n"
 		"  --version         print the version\n"
 		"  -h, --help        print this help\n"
 			"\n"
@@ -46,17 +48,23 @@ static void usage(FILE *fp)
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,
-                      const char **config_dir, const char **startup_dir)
+                      const char **config_dir, const char **startup_dir,
+                      bool *binds)
 {
 	*config_file = NULL;
 	*config_dir = NULL;
 	*startup_dir = NULL;
+	*binds = false;
 	bool have_dir = false;
 	for (int i = 1; i < argc; i++) {
 		const char *arg = argv[i];
 		if (strcmp(arg, "--version") == 0 || strcmp(arg, "-h") == 0 ||
 		    strcmp(arg, "--help") == 0)
 			continue;
+		if (strcmp(arg, "--binds") == 0) {
+			*binds = true;
+			continue;
+		}
 		if (strcmp(arg, "-c") == 0 || strcmp(arg, "--config") == 0) {
 			if (++i >= argc) {
 				fprintf(stderr, "tam-file: %s needs a file\n", arg);
@@ -110,8 +118,9 @@ int main(int argc, char **argv)
 	const char *config_file = NULL;
 	const char *config_dir_override = NULL;
 	const char *startup_dir = NULL;
+	bool binds = false;
 	if (parse_args(argc, argv, &config_file, &config_dir_override,
-	               &startup_dir) < 0) {
+	               &startup_dir, &binds) < 0) {
 		usage(stderr);
 		return 2;
 	}
@@ -137,6 +146,12 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	free(xdg_config_dir);
+
+	if (binds) {
+		tf_binds_print(&cfg, stdout);
+		tf_config_free(&cfg);
+		return fflush(stdout) == 0 ? 0 : 1;
+	}
 
 	char cwd[PATH_MAX];
 	if (!startup_dir && !cfg.startup_dir) {

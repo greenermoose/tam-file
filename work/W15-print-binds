@@ -1,0 +1,27 @@
+W15 PRINT THE KEYS IN EFFECT (0.2.5)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: Do the next work slice of tam-keys"
+  Fred: "Start the plan"
+
+DONE
+
+  - tam-file --binds prints context, key, action and title, tab
+    separated, so tam-keys can list what is really bound (its KB24).
+    src/binds.c lists keys in the order src/ui.c tries them, so a
+    hidden key is left out.
+  - make test and make sanitize pass. A rebind in a temporary config
+    showed in the output. Not installed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  A change to the keys in src/ui.c also belongs in src/binds.c.

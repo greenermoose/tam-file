@@ -44,3 +44,9 @@ Every essential binding uses keys that work on both graphical terminals
 and `TERM=linux`. `Meta` belongs to `tam-pane` and is never read by
 tam-file. User bindings will use the standard `bind <key> <action>` line
 format in `keymap.ini` (PH05); unknown actions and keys are refused.
+
+## Listing the keys in effect (0.2.5)
+
+`tam-file --binds` prints the browser's keys after `keymap.ini`, one per
+line: context, key, action and title, separated by tabs. A key that a
+fixed binding hides is left out. Prompt keys are not listed.
