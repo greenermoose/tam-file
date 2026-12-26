@@ -33,6 +33,10 @@ opening.
     Long folders scroll. Find narrows the list, taking the place of both
     the old filter and the old jumping find. `q` quits.
 
+- **0.3.1:**
+  - `..` is the first row of the current folder and opens the folder
+    above. It was only a heading over the parent pane.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

@@ -122,12 +122,14 @@ int main(int argc, char **argv)
 	expect("\033[?1049h");
 	expect("\033[?1000h");
 	expect("QQQQ/");
-	/* Two clicks on the second row of the middle pane open it. */
-	type("\033[<0;31;3M\033[<0;31;3m");
+	/* Two clicks open a row of the middle pane: QQQQ, then "..". */
+	type("\033[<0;31;4M\033[<0;31;4m");
 	expect("> QQQQ/");
-	type("\033[<0;31;3M\033[<0;31;3m");
+	type("\033[<0;31;4M\033[<0;31;4m");
 	expect("ZEBRA");
-	type("h");
+	type("\033[<0;31;2M\033[<0;31;2m");
+	expect("> ../");
+	type("\033[<0;31;2M\033[<0;31;2m");
 	expect("AAAA");
 	/* A lone Escape, which the program tells from a sequence. */
 	type("/QQ");

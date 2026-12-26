@@ -103,6 +103,8 @@ static void load(struct tf_ui *ui, const char *path)
 	if (tf_browser_start(&ui->current_browser, resolved,
 	                     ui->cfg->show_hidden) != 0)
 		tf_ui_message(ui, "Cannot read this directory", true);
+	if (strcmp(resolved, parent) != 0)
+		tf_browser_add_up(&ui->current_browser, parent);
 	ui->startup_dir = ui->current_browser.path;
 	(void)tf_browser_start(&ui->parent_browser, parent,
 	                       ui->cfg->show_hidden);
@@ -110,6 +112,7 @@ static void load(struct tf_ui *ui, const char *path)
 	restore_browser_state(ui, &ui->parent_browser);
 	memset(ui->lists, 0, sizeof ui->lists);
 	ui->seek_parent = strcmp(resolved, parent) != 0;
+	ui->seek_first = true;
 }
 
 static void navigate(struct tf_ui *ui, const char *path)
@@ -153,6 +156,13 @@ static size_t count_of(struct tf_ui *ui, int pane)
 	return browser_of(ui, pane)->visible_count;
 }
 
+/* The first entry, or ".." when the folder holds nothing else. */
+static size_t first_row(const struct tf_browser *browser)
+{
+	size_t up = tf_browser_up_rows(browser);
+	return browser->visible_count > up ? up : 0;
+}
+
 static const struct tf_browser_entry *current_entry(struct tf_ui *ui, int pane)
 {
 	return tf_browser_get(browser_of(ui, pane), ui->lists[pane].current);
@@ -187,6 +197,10 @@ void tf_ui_step(struct tf_ui *ui)
 		(void)tf_browser_step(&ui->parent_browser, 64);
 	if (!ui->current_browser.complete)
 		(void)tf_browser_step(&ui->current_browser, 64);
+	if (ui->seek_first && ui->current_browser.complete) {
+		ui->seek_first = false;
+		ui->lists[1].current = first_row(&ui->current_browser);
+	}
 	if (!ui->seek_parent || !ui->parent_browser.complete ||
 	    !ui->current_browser.path)
 		return;
@@ -212,22 +226,18 @@ void tf_ui_message(struct tf_ui *ui, const char *text, bool error)
 	ui->error = error;
 }
 
-static void draw_list(struct tf_ui *ui, int pane, tam_tui_rect_t area,
-                      const char *header)
+static void draw_list(struct tf_ui *ui, int pane, tam_tui_rect_t area)
 {
 	if (area.cols <= 0 || area.rows <= 0)
 		return;
-	if (header) {
-		tam_tui_put(ui->tui, area, 0, 2, header, TAM_TUI_NUL,
-		            TAM_TUI_ROLE_DIM);
-		area.row++;
-		area.rows--;
-	}
 	struct tf_browser *browser = browser_of(ui, pane);
-	if (browser->failed && browser->visible_count == 0) {
-		tam_tui_put(ui->tui, area, 0, 1, browser->error, TAM_TUI_NUL,
-		            TAM_TUI_ROLE_ERROR);
-		return;
+	size_t up = tf_browser_up_rows(browser);
+	if (browser->failed && browser->visible_count == up) {
+		tam_tui_put(ui->tui, area, (int)up, 1, browser->error,
+		            TAM_TUI_NUL, TAM_TUI_ROLE_ERROR);
+		if (!up)
+			return;
+		area.rows = 1;
 	}
 	ui->panes[pane].browser = browser;
 	const tam_tui_list_model_t model = {
@@ -314,8 +324,8 @@ static void draw_panes(struct tf_ui *ui)
 	}
 	if (area[0].cols <= 0)
 		ui->active = 1;
-	draw_list(ui, 0, area[0], "..");
-	draw_list(ui, 1, area[1], NULL);
+	draw_list(ui, 0, area[0]);
+	draw_list(ui, 1, area[1]);
 	draw_preview(ui, area[2]);
 }
 
@@ -323,9 +333,11 @@ static void draw_status(struct tf_ui *ui)
 {
 	struct tf_browser *browser = browser_of(ui, ui->active);
 	char state[256];
-	size_t count = browser->visible_count;
+	/* ".." is not one of the entries counted: on it, the row is 0. */
+	size_t up = tf_browser_up_rows(browser);
+	size_t count = browser->visible_count - up;
 	int n = snprintf(state, sizeof state, "%zu/%zu   sort: %s",
-	                 count ? ui->lists[ui->active].current + 1 : 0, count,
+	                 count ? ui->lists[ui->active].current + 1 - up : 0, count,
 	                 tf_browser_sort_name(browser->sort_mode));
 	if (*browser->filter && n > 0 && (size_t)n < sizeof state)
 		snprintf(state + n, sizeof state - (size_t)n, "   find: %s",
@@ -360,11 +372,12 @@ int tf_ui_draw(struct tf_ui *ui)
 	(void)tam_tui_title(ui->tui, "tam-file", ui->startup_dir);
 	draw_panes(ui);
 	if (ui->prompt == TF_PROMPT_FIND) {
-		size_t count = count_of(ui, ui->active);
+		size_t up = tf_browser_up_rows(browser_of(ui, ui->active));
+		size_t count = count_of(ui, ui->active) - up;
 		char note[64];
 		if (count)
 			snprintf(note, sizeof note, "%zu of %zu",
-			         ui->lists[ui->active].current + 1, count);
+			         ui->lists[ui->active].current + 1 - up, count);
 		else
 			snprintf(note, sizeof note, "no match");
 		tam_tui_prompt_note(ui->tui, note);
@@ -433,6 +446,15 @@ static void refresh(struct tf_ui *ui)
 	load(ui, path);
 }
 
+static void go_up(struct tf_ui *ui)
+{
+	char parent[PATH_MAX];
+	if (!ui->current_browser.path)
+		return;
+	parent_of(ui->current_browser.path, parent);
+	navigate(ui, parent);
+}
+
 /* Enter a directory; with `say`, explain what cannot be opened. */
 static void open_entry(struct tf_ui *ui, bool say)
 {
@@ -440,6 +462,10 @@ static void open_entry(struct tf_ui *ui, bool say)
 	if (!entry) {
 		if (say)
 			tf_ui_message(ui, "No entry selected", false);
+		return;
+	}
+	if (tf_browser_is_up(entry)) {
+		go_up(ui);
 		return;
 	}
 	if (entry->kind != TF_ENTRY_DIRECTORY) {
@@ -498,11 +524,7 @@ static void act(struct tf_ui *ui, const char *id)
 	} else if (strcmp(id, "enter") == 0) {
 		open_entry(ui, false);
 	} else if (strcmp(id, "parent") == 0) {
-		char parent[PATH_MAX];
-		if (ui->current_browser.path) {
-			parent_of(ui->current_browser.path, parent);
-			navigate(ui, parent);
-		}
+		go_up(ui);
 	} else if (strcmp(id, "left") == 0) {
 		ui->active = 0;
 	} else if (strcmp(id, "right") == 0) {
@@ -528,7 +550,7 @@ static void act(struct tf_ui *ui, const char *id)
 		tf_browser_set_sort(browser, (enum tf_sort_mode)
 		                    ((browser->sort_mode + 1) % TF_SORT_COUNT));
 		save_browser_state(ui, browser);
-		list->current = 0;
+		list->current = first_row(browser);
 	} else if (strcmp(id, "update") == 0) {
 		refresh(ui);
 		tf_ui_message(ui, "Directory view refreshed", false);
@@ -541,8 +563,9 @@ static void act(struct tf_ui *ui, const char *id)
 
 static void set_find(struct tf_ui *ui, const char *text)
 {
-	tf_browser_set_filter(browser_of(ui, ui->active), text);
-	ui->lists[ui->active].current = 0;
+	struct tf_browser *browser = browser_of(ui, ui->active);
+	tf_browser_set_filter(browser, text);
+	ui->lists[ui->active].current = first_row(browser);
 }
 
 void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)

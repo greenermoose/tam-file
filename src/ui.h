@@ -32,6 +32,7 @@ struct tf_ui {
 	int active;          /* 0 parent, 1 current */
 	bool running;
 	bool seek_parent;    /* put the parent pane on the current directory */
+	bool seek_first;     /* put the cursor on the first entry after ".." */
 	enum tf_prompt prompt;
 	tam_tui_list_t lists[2];
 	struct tf_pane panes[2];

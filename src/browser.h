@@ -51,6 +51,12 @@ struct tf_browser {
 
 int tf_browser_start(struct tf_browser *browser, const char *path,
                      bool show_hidden);
+/* List "..", standing for the directory `parent`, before every entry.
+ * A narrowed list leaves it out. */
+void tf_browser_add_up(struct tf_browser *browser, const char *parent);
+bool tf_browser_is_up(const struct tf_browser_entry *entry);
+/* The number of ".." rows shown: 0 or 1. */
+size_t tf_browser_up_rows(const struct tf_browser *browser);
 void tf_browser_cancel(struct tf_browser *browser);
 bool tf_browser_step(struct tf_browser *browser, size_t batch);
 void tf_browser_sort(struct tf_browser *browser);

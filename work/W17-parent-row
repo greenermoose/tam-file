@@ -1,0 +1,31 @@
+W17 A ROW FOR THE FOLDER ABOVE (0.3.1)
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred, trying 0.3.0: "I can't select .. to go back up a folder level.
+  Fix that."
+
+DONE
+
+  - The ".." Fred saw was only a heading over the parent pane. It is gone.
+    The current folder now starts with a "../" row; Enter, l or a click
+    on it when it is current opens the folder above.
+  - It stays first in every sort order and is not counted in the status
+    line. It is there in empty and unreadable folders, and absent at "/"
+    and in a narrowed list.
+  - A folder still opens on its first entry, not on "..".
+  - make test and make sanitize pass, with ".." by key and by mouse on
+    the screen in memory, and by mouse in the pseudo-terminal.
+
+FAILED
+
+  - Nothing. The build needs libtam 0.45.0 while ~/.local holds 0.43.1,
+    so it used a temporary prefix: make PKG_CONFIG_PATH=...
+
+HANDOFF
+
+  Fred's trial goes on with 0.3.1.

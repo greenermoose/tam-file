@@ -197,6 +197,7 @@ static void keyboard(void)
 	/* What is on the screen. */
 	check(column(0, "tam-file") == 1 && column(0, root) > 0);
 	check(shown("> alpha/") && shown("bravo/") && shown("image2.png"));
+	check(row_of("../") == 1 && row_of("> alpha/") == 2);
 	check(!shown(".hidden"));
 	check(shown("1/6   sort: name"));
 	check(shown("Ctrl+G Help") && shown("Ctrl+E Commands") &&
@@ -211,23 +212,24 @@ static void keyboard(void)
 	bytes("k");
 	check(strcmp(current(), "alpha") == 0);
 	bytes("\033[B\033[B");
-	check(ui.lists[1].current == 2);
+	check(ui.lists[1].current == 3);
 	bytes("\033[A");
-	check(ui.lists[1].current == 1);
+	check(ui.lists[1].current == 2);
 	bytes("G");
-	check(ui.lists[1].current == 5);
+	check(ui.lists[1].current == 6);
 	bytes("gg");
 	check(ui.lists[1].current == 0);
+	check(shown("> ../") && shown("0/6   sort: name"));
 	bytes("\033[F");
-	check(ui.lists[1].current == 5);
+	check(ui.lists[1].current == 6);
 	bytes("\033[H");
 	check(ui.lists[1].current == 0);
 	bytes(" ");
-	check(ui.lists[1].current == 5);
+	check(ui.lists[1].current == 6);
 	bytes("b");
 	check(ui.lists[1].current == 0);
 	bytes("\033[6~");
-	check(ui.lists[1].current == 5);
+	check(ui.lists[1].current == 6);
 	bytes("\033[5~");
 	check(ui.lists[1].current == 0);
 
@@ -242,7 +244,7 @@ static void keyboard(void)
 	check(ui.active == 1);
 
 	/* Into and out of directories, and back. */
-	bytes("l");
+	bytes("jl");
 	check(at("alpha") && shown("file00") && shown("1/40"));
 	bytes("h");
 	check(at(""));
@@ -262,7 +264,7 @@ static void keyboard(void)
 	bytes("G");
 	check(shown("> file39") && !shown("file00"));
 	bytes("gg");
-	check(shown("> file00") && !shown("file39"));
+	check(shown("> ../") && shown("file00") && !shown("file39"));
 	bytes("\033[6~");
 	check(ui.lists[1].current == ROWS - 3);
 	bytes("h");
@@ -334,7 +336,7 @@ static void keyboard(void)
 	check(shown("5 bytes, changed today"));
 	check(tam_tui_resize(tui, ROWS, 30) == 0);
 	settle();
-	check(shown("> zulu") && !shown("changed today") && !shown(".."));
+	check(shown("> zulu") && !shown("changed today") && shown("../"));
 	check(tam_tui_resize(tui, ROWS, COLS) == 0);
 	settle();
 
@@ -357,6 +359,69 @@ static void keyboard(void)
 	char path[PATH_MAX];
 	snprintf(path, sizeof path, "%s/zulu", root);
 	check(unlink(path) == 0);
+}
+
+/* ".." opens the folder above, however the list looks. */
+static void up_row(void)
+{
+	start(NULL);
+	char above[PATH_MAX], shut[PATH_MAX];
+	snprintf(above, sizeof above, "%s", root);
+	*strrchr(above, '/') = '\0';
+
+	/* By key: up to it, and Enter or l. */
+	bytes("\r");
+	check(at("alpha") && shown("> file00"));
+	bytes("k");
+	check(strcmp(current(), "..") == 0);
+	bytes("\r");
+	check(at("") && shown("> alpha/"));
+	bytes("ggl");
+	check(strcmp(ui.current_browser.path, above) == 0);
+	bytes("-");
+	check(at(""));
+
+	/* By mouse: a click moves to it, the next opens it. */
+	bytes("\r");
+	click_on("../", LEFT_CLICK);
+	check(at("alpha") && strcmp(current(), "..") == 0);
+	click_on("../", LEFT_CLICK);
+	check(at(""));
+
+	/* In an empty folder it is the only row, so Enter goes back up. */
+	bytes("j\r");
+	check(at("bravo") && shown("> ../") && shown("0/0"));
+	bytes("\r");
+	check(at(""));
+
+	/* First in every order; a narrowed list leaves it out. */
+	for (int i = 0; i < TF_SORT_COUNT; i++) {
+		check(strcmp(tf_browser_get(&ui.current_browser, 0)->name,
+		             "..") == 0);
+		bytes("\023");
+		check(strcmp(current(), "..") != 0);
+	}
+	bytes("/.");
+	check(!shown("../") && shown("image2.png"));
+	bytes("\033");
+	check(shown("../") && shown("> alpha/"));
+
+	/* A folder that cannot be read still has the way out. */
+	snprintf(shut, sizeof shut, "%s/bravo", root);
+	if (geteuid() != 0) {
+		check(chmod(shut, 0) == 0);
+		bytes("j\r\033");
+		check(at("bravo") && shown("> ../") &&
+		      shown("Permission denied"));
+		bytes("\r");
+		check(at(""));
+		check(chmod(shut, 0700) == 0);
+	}
+
+	/* The top of the tree has nothing above it. */
+	bytes("\020/\r");
+	check(strcmp(ui.current_browser.path, "/") == 0 && !shown("../"));
+	stop();
 }
 
 static void with_mouse(void)
@@ -444,7 +509,7 @@ static void rebound(void)
 {
 	start("[bindings]\nquit=Ctrl+X\nsort=j\n");
 	bytes("j");
-	check(shown("sort: natural") && ui.lists[1].current == 0);
+	check(shown("sort: natural") && strcmp(current(), "alpha") == 0);
 	bytes("\021");
 	check(ui.running);
 	bytes("\030");
@@ -470,6 +535,7 @@ int main(void)
 	check(setenv("HOME", root, 1) == 0);
 
 	keyboard();
+	up_row();
 	with_mouse();
 	rebound();
 

@@ -216,6 +216,8 @@ static int browser_entry_compare(const void *left, const void *right,
 {
 	const struct tf_browser_entry *a = left;
 	const struct tf_browser_entry *b = right;
+	if (tf_browser_is_up(a) || tf_browser_is_up(b))
+		return tf_browser_is_up(b) - tf_browser_is_up(a);
 	if (a->kind == TF_ENTRY_DIRECTORY && b->kind != TF_ENTRY_DIRECTORY)
 		return -1;
 	if (a->kind != TF_ENTRY_DIRECTORY && b->kind == TF_ENTRY_DIRECTORY)
@@ -296,9 +298,34 @@ static void rebuild_visible(struct tf_browser *browser)
 	}
 	browser->visible_count = 0;
 	for (size_t i = 0; i < browser->count; i++) {
+		if (*browser->filter && tf_browser_is_up(&browser->entries[i]))
+			continue;
 		if (filter_match(browser->entries[i].name, browser->filter))
 			browser->visible[browser->visible_count++] = i;
 	}
+}
+
+bool tf_browser_is_up(const struct tf_browser_entry *entry)
+{
+	return entry && entry->name && strcmp(entry->name, "..") == 0;
+}
+
+size_t tf_browser_up_rows(const struct tf_browser *browser)
+{
+	return tf_browser_is_up(tf_browser_get(browser, 0)) ? 1 : 0;
+}
+
+void tf_browser_add_up(struct tf_browser *browser, const char *parent)
+{
+	struct stat st;
+	if (!browser || !parent)
+		return;
+	if (stat(parent, &st) != 0)
+		memset(&st, 0, sizeof st);
+	if (!append_entry(browser, "..", &st))
+		return;
+	browser->entries[browser->count - 1].kind = TF_ENTRY_DIRECTORY;
+	tf_browser_sort(browser);
 }
 
 void tf_browser_sort(struct tf_browser *browser)

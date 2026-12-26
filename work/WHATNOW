@@ -3,13 +3,16 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W16
+Updated: 2026-12-26, with W17
 
 
 STATE
 
+  0.3.1 on dev (W17): ".." is the first row of the current folder and
+  opens the folder above. Installed in ~/.local/bin on bosgame.
+
   0.3.0 on dev (W16): the interface is libtam-tui. Needs libtam 0.45.0
-  with libtam-tui. Not yet tried by a person.
+  with libtam-tui. Fred began his trial and found ".." (W17).
 
   0.2.5 on dev (W15): --binds prints the keys in effect, for tam-keys.
   src/binds.c follows the key order in src/ui.c; change both together.
@@ -49,7 +52,7 @@ STATE
 
 NEXT
 
-  1. Wait for Fred to check 0.3.0 by keyboard and mouse in tam-last and
+  1. Wait for Fred to check 0.3.1 by keyboard and mouse in tam-last and
      tam-balm, and by keyboard on the console.
 
 
