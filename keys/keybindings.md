@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.2)
+## The browser (0.3.3)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -31,7 +31,8 @@ the menus, the help and `--binds`.
 The first row of a folder is `..`, which opens the folder above. A
 folder opens with the cursor on its first entry, below `..`. A narrowed
 list leaves `..` out; `h` still goes up. Entries of `/` are listed as
-`/boot/`: there is no folder above them.
+`/boot/`: there is no folder above them. At `/` the left column is empty,
+and the keys that change pane do nothing.
 
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.

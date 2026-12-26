@@ -41,6 +41,10 @@ opening.
   - Entries of `/` are listed with a leading slash, as `/boot/`, to show
     that there is no folder above them.
 
+- **0.3.3:**
+  - The parent pane is empty at `/` and takes no focus. It listed `/` a
+    second time.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

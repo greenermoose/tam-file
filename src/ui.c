@@ -90,6 +90,12 @@ static void restore_browser_state(struct tf_ui *ui, struct tf_browser *browser)
 	}
 }
 
+/* Nothing is above "/": its parent pane stays empty and takes no focus. */
+static bool has_parent(const struct tf_ui *ui)
+{
+	return ui->parent_browser.path != NULL;
+}
+
 /* Show `path`, which is absolute. */
 static void load(struct tf_ui *ui, const char *path)
 {
@@ -103,15 +109,21 @@ static void load(struct tf_ui *ui, const char *path)
 	if (tf_browser_start(&ui->current_browser, resolved,
 	                     ui->cfg->show_hidden) != 0)
 		tf_ui_message(ui, "Cannot read this directory", true);
-	if (strcmp(resolved, parent) != 0)
+	bool top = strcmp(resolved, parent) == 0;
+	if (!top)
 		tf_browser_add_up(&ui->current_browser, parent);
 	ui->startup_dir = ui->current_browser.path;
-	(void)tf_browser_start(&ui->parent_browser, parent,
-	                       ui->cfg->show_hidden);
+	if (top) {
+		ui->parent_browser.complete = true;
+		ui->active = 1;
+	} else {
+		(void)tf_browser_start(&ui->parent_browser, parent,
+		                       ui->cfg->show_hidden);
+	}
 	restore_browser_state(ui, &ui->current_browser);
 	restore_browser_state(ui, &ui->parent_browser);
 	memset(ui->lists, 0, sizeof ui->lists);
-	ui->seek_parent = strcmp(resolved, parent) != 0;
+	ui->seek_parent = !top;
 	ui->seek_first = true;
 }
 
@@ -327,7 +339,8 @@ static void draw_panes(struct tf_ui *ui)
 	}
 	if (area[0].cols <= 0)
 		ui->active = 1;
-	draw_list(ui, 0, area[0]);
+	if (has_parent(ui))
+		draw_list(ui, 0, area[0]);
 	draw_list(ui, 1, area[1]);
 	draw_preview(ui, area[2]);
 }
@@ -529,12 +542,12 @@ static void act(struct tf_ui *ui, const char *id)
 	} else if (strcmp(id, "parent") == 0) {
 		go_up(ui);
 	} else if (strcmp(id, "left") == 0) {
-		ui->active = 0;
+		ui->active = has_parent(ui) ? 0 : 1;
 	} else if (strcmp(id, "right") == 0) {
 		ui->active = 1;
 	} else if (strcmp(id, "next-pane") == 0 ||
 	           strcmp(id, "previous-pane") == 0) {
-		ui->active = !ui->active;
+		ui->active = has_parent(ui) ? !ui->active : 1;
 	} else if (strcmp(id, "find") == 0) {
 		start_prompt(ui, TF_PROMPT_FIND);
 	} else if (strcmp(id, "find-next") == 0) {

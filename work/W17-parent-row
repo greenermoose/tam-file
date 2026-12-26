@@ -1,4 +1,4 @@
-W17 A ROW FOR THE FOLDER ABOVE (0.3.1, 0.3.2)
+W17 A ROW FOR THE FOLDER ABOVE (0.3.1 to 0.3.3)
 
 Date: 2026-12-26
 AI harness: Claude Code
@@ -11,6 +11,8 @@ GUIDANCE
   Fred, trying 0.3.1, on the left column at the root: "boot/ is
   misleading. I was expecting it to be shown as /boot/ so I know that
   I can't go up any more."
+  Fred, asked about "/" being listed twice: "Yes, leave the left column
+  empty at /"
 
 DONE
 
@@ -25,6 +27,8 @@ DONE
     the screen in memory, and by mouse in the pseudo-terminal.
   - 0.3.2: entries of "/" are listed as "/boot/" in both columns. Both
     test suites pass again.
+  - 0.3.3: at "/" the left column is empty and takes no focus. Both test
+    suites pass again.
 
 FAILED
 
@@ -33,4 +37,4 @@ FAILED
 
 HANDOFF
 
-  Fred's trial goes on with 0.3.2.
+  Fred's trial goes on with 0.3.3.

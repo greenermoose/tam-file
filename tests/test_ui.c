@@ -426,6 +426,28 @@ static void up_row(void)
 	bytes("\020/\r");
 	check(strcmp(ui.current_browser.path, "/") == 0 && !shown("../"));
 	check(shown("/dev/") && !shown(" dev/"));
+	/* So the parent pane is empty, and nothing moves into it. */
+	int line = column(1, "\342\224\202");
+	check(line > 0);
+	for (int r = 1; r < ROWS - 1; r++)
+		for (int c = 0; c < line; c++) {
+			tam_tui_cell_t cell;
+			check(tam_tui_cell(tui, r, c, &cell) &&
+			      strcmp(cell.text, " ") == 0);
+		}
+	bytes("\033[D");
+	check(ui.active == 1);
+	bytes("\t");
+	check(ui.active == 1);
+	bytes("\033[Z");
+	check(ui.active == 1);
+	mouse(LEFT_CLICK, 3, 2);
+	check(ui.active == 1 && strcmp(ui.current_browser.path, "/") == 0);
+	/* One folder down it is back; going up from it leaves it again. */
+	bytes("\020/dev\r\033[D");
+	check(ui.active == 0 && column(row_of("> /dev/"), "> /dev/") == 0);
+	bytes("h");
+	check(ui.active == 1 && strcmp(ui.current_browser.path, "/") == 0);
 	stop();
 }
 
