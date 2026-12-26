@@ -37,6 +37,10 @@ opening.
   - `..` is the first row of the current folder and opens the folder
     above. It was only a heading over the parent pane.
 
+- **0.3.2:**
+  - Entries of `/` are listed with a leading slash, as `/boot/`, to show
+    that there is no folder above them.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

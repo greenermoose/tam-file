@@ -19,7 +19,7 @@ enum tf_prompt {
 /* One list pane, as the library asks for its rows. */
 struct tf_pane {
 	const struct tf_browser *browser;
-	char cell[NAME_MAX + 2];
+	char cell[NAME_MAX + 3]; /* "/", the name, a sign and NUL */
 };
 
 struct tf_ui {

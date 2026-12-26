@@ -182,7 +182,10 @@ static void pane_row(void *ctx, size_t index, tam_tui_row_t *out)
 		return;
 	const char *suffix = entry->kind == TF_ENTRY_DIRECTORY ? "/" :
 	                     entry->kind == TF_ENTRY_SYMLINK ? "@" : "";
-	snprintf(pane->cell, sizeof pane->cell, "%s%s", entry->name, suffix);
+	/* A leading "/" says that there is no folder above this list. */
+	const char *top = strcmp(pane->browser->path, "/") == 0 ? "/" : "";
+	snprintf(pane->cell, sizeof pane->cell, "%s%s%s", top, entry->name,
+	         suffix);
 	out->cells[0] = pane->cell;
 }
 

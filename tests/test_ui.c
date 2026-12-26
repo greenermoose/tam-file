@@ -198,6 +198,7 @@ static void keyboard(void)
 	check(column(0, "tam-file") == 1 && column(0, root) > 0);
 	check(shown("> alpha/") && shown("bravo/") && shown("image2.png"));
 	check(row_of("../") == 1 && row_of("> alpha/") == 2);
+	check(!shown("/alpha/"));
 	check(!shown(".hidden"));
 	check(shown("1/6   sort: name"));
 	check(shown("Ctrl+G Help") && shown("Ctrl+E Commands") &&
@@ -378,6 +379,9 @@ static void up_row(void)
 	check(at("") && shown("> alpha/"));
 	bytes("ggl");
 	check(strcmp(ui.current_browser.path, above) == 0);
+	/* Entries of "/" say so, in the parent pane too; others do not. */
+	if (strcmp(ui.parent_browser.path, "/") == 0)
+		check(column(row_of("/dev/"), "/dev/") == 2);
 	bytes("-");
 	check(at(""));
 
@@ -421,6 +425,7 @@ static void up_row(void)
 	/* The top of the tree has nothing above it. */
 	bytes("\020/\r");
 	check(strcmp(ui.current_browser.path, "/") == 0 && !shown("../"));
+	check(shown("/dev/") && !shown(" dev/"));
 	stop();
 }
 

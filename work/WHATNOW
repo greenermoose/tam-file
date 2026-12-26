@@ -8,8 +8,9 @@ Updated: 2026-12-26, with W17
 
 STATE
 
-  0.3.1 on dev (W17): ".." is the first row of the current folder and
-  opens the folder above. Installed in ~/.local/bin on bosgame.
+  0.3.2 on dev (W17): ".." is the first row of the current folder and
+  opens the folder above; entries of "/" are listed as "/boot/".
+  Installed in ~/.local/bin on bosgame.
 
   0.3.0 on dev (W16): the interface is libtam-tui. Needs libtam 0.45.0
   with libtam-tui. Fred began his trial and found ".." (W17).
@@ -52,7 +53,7 @@ STATE
 
 NEXT
 
-  1. Wait for Fred to check 0.3.1 by keyboard and mouse in tam-last and
+  1. Wait for Fred to check 0.3.2 by keyboard and mouse in tam-last and
      tam-balm, and by keyboard on the console.
 
 

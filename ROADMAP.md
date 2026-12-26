@@ -4,7 +4,7 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.3.1` (branch `dev`; PH02 in progress)
+- **Current version:** `0.3.2` (branch `dev`; PH02 in progress)
 - **Progress:** 1 of 6 phases done (PH02 directory browser in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
@@ -55,7 +55,8 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | **0.2.5** | `--binds` prints the keys in effect, for tam-keys | Done (2026-12-24) |
 | **0.2.6** | Make runs without the timer when it cannot start | Done (2026-12-26) |
 | **0.3.0** | The shared terminal interface (`libtam-tui`): lists that scroll, menus, prompts, help and the mouse | Built (2026-12-26); Fred's trial under way |
-| **0.3.1** | `..` is a row that opens the folder above | Built (2026-12-26); Fred's trial pending |
+| **0.3.1** | `..` is a row that opens the folder above | Built (2026-12-26); Fred used it |
+| **0.3.2** | Entries of `/` are listed as `/boot/` | Built (2026-12-26); Fred's trial pending |
 | Unassigned | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
 
 ### Phase PH03: Async file operations and task scheduler (0.4.0–0.4.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)

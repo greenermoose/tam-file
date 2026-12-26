@@ -1,4 +1,4 @@
-W17 A ROW FOR THE FOLDER ABOVE (0.3.1)
+W17 A ROW FOR THE FOLDER ABOVE (0.3.1, 0.3.2)
 
 Date: 2026-12-26
 AI harness: Claude Code
@@ -8,6 +8,9 @@ GUIDANCE
 
   Fred, trying 0.3.0: "I can't select .. to go back up a folder level.
   Fix that."
+  Fred, trying 0.3.1, on the left column at the root: "boot/ is
+  misleading. I was expecting it to be shown as /boot/ so I know that
+  I can't go up any more."
 
 DONE
 
@@ -20,6 +23,8 @@ DONE
   - A folder still opens on its first entry, not on "..".
   - make test and make sanitize pass, with ".." by key and by mouse on
     the screen in memory, and by mouse in the pseudo-terminal.
+  - 0.3.2: entries of "/" are listed as "/boot/" in both columns. Both
+    test suites pass again.
 
 FAILED
 
@@ -28,4 +33,4 @@ FAILED
 
 HANDOFF
 
-  Fred's trial goes on with 0.3.1.
+  Fred's trial goes on with 0.3.2.
