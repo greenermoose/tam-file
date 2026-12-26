@@ -1,8 +1,8 @@
 # P05: Multi-tab, trash, chooser, and customization
 
 - **Phase:** PH05
-- **Status:** not started (target version 0.5.0)
-- **Versions:** 0.5.0
+- **Status:** not started (target version 0.6.0)
+- **Versions:** 0.6.0
 
 ## Goal
 
@@ -10,7 +10,7 @@ Complete core Yazi feature parity for daily use.
 
 ## Versions
 
-- **0.5.0:**
+- **0.6.0:**
   - Multi-tab workspace (`1`–`9`, tab open/close/cycle).
   - FreeDesktop Trash support (`~/.local/share/Trash`) alongside
     permanent delete.

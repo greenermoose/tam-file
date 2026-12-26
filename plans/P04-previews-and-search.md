@@ -1,8 +1,8 @@
 # P04: Previews, external search, and bulk rename
 
 - **Phase:** PH04
-- **Status:** not started (target version 0.4.0)
-- **Versions:** 0.4.0
+- **Status:** not started (target version 0.5.0)
+- **Versions:** 0.5.0
 
 ## Goal
 
@@ -10,7 +10,7 @@ Rich file inspection and power-user search/rename workflows.
 
 ## Versions
 
-- **0.4.0:**
+- **0.5.0:**
   - Scrollable preview pane with caching and cancellation: directory
     listing, UTF-8/binary-safe text preview, archive/PDF/media metadata
     via `tam_exec`, optional Sixel/Kitty/Chafa image preview.

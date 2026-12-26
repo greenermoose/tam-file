@@ -26,7 +26,7 @@ enum tf_action {
 	TF_ACT_COUNT
 };
 
-enum tf_borders { TF_BORDERS_ASCII = 0, TF_BORDERS_UNICODE };
+enum tf_borders { TF_BORDERS_AUTO = 0, TF_BORDERS_ASCII, TF_BORDERS_UNICODE };
 enum tf_highlight {
 	TF_HIGHLIGHT_NONE = 0,
 	TF_HIGHLIGHT_REVERSE,

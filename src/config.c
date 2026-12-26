@@ -67,7 +67,7 @@ void tf_config_init(struct tf_config *cfg)
 	cfg->ratios[0] = 20;
 	cfg->ratios[1] = 50;
 	cfg->ratios[2] = 30;
-	cfg->borders = TF_BORDERS_ASCII;
+	cfg->borders = TF_BORDERS_AUTO;
 	cfg->highlight = TF_HIGHLIGHT_REVERSE;
 }
 

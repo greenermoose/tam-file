@@ -26,6 +26,13 @@ opening.
     find, and parent/current pane movement.
   - Type-ahead path entry and capped directory history.
 
+- **0.3.0:**
+  - Drawing, lists, status line, prompts, menus, help, keys and mouse
+    move to `libtam-tui`
+    ([P12](https://github.com/greenermoose/libtam/blob/dev/plans/P12-terminal-interface.md)).
+    Long folders scroll. Find narrows the list, taking the place of both
+    the old filter and the old jumping find. `q` quits.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

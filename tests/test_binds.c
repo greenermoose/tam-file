@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* --binds: defaults, a changed key, and a change that a fixed key hides. */
+/* --binds: defaults, a changed key, and a change that takes a fixed key. */
 #include "binds.h"
 
 #include <assert.h>
@@ -14,9 +14,12 @@ static char *binds(const char *keymap)
 	if (keymap)
 		assert(tf_config_parse_string(&cfg, TF_CFG_KEYMAP, keymap,
 		                              err, sizeof err) == 0);
+	tam_tui_actions_t *actions = tf_actions_new(&cfg, false, err,
+	                                            sizeof err);
+	assert(actions && !*err);
 	FILE *f = tmpfile();
 	assert(f);
-	tf_binds_print(&cfg, f);
+	assert(tf_binds_print(actions, f) == 0);
 	long n = ftell(f);
 	assert(n > 0);
 	char *text = calloc((size_t)n + 1, 1);
@@ -24,6 +27,7 @@ static char *binds(const char *keymap)
 	rewind(f);
 	assert(fread(text, 1, (size_t)n, f) == (size_t)n);
 	fclose(f);
+	tam_tui_actions_free(actions);
 	tf_config_free(&cfg);
 	return text;
 }
@@ -32,25 +36,30 @@ int main(void)
 {
 	char *s = binds(NULL);
 	assert(strstr(s, "Browser\tCtrl+Q\tquit\tQuit\n"));
+	assert(strstr(s, "Browser\tq\tquit\tQuit\n"));
 	assert(strstr(s, "Browser\tEnter\topen\t"));
 	assert(strstr(s, "Browser\tCtrl+O\topen\t"));
+	assert(strstr(s, "Browser\t/\tfind\t"));
+	assert(strstr(s, "Browser\tCtrl+G\tguidance\t"));
+	assert(strstr(s, "Browser\tCtrl+E\texecute\t"));
 	free(s);
 
 	s = binds("[bindings]\nquit=Ctrl+X\n");
 	assert(strstr(s, "\tCtrl+X\tquit\t"));
+	assert(strstr(s, "\tq\tquit\t"));
 	assert(!strstr(s, "Ctrl+Q"));
 	free(s);
 
-	/* "/" still finds: ui.c tries find before open. */
+	/* A configured key is taken from the action that had it. */
 	s = binds("[bindings]\nopen=/\n");
-	assert(strstr(s, "\t/\tfind\t"));
-	assert(!strstr(s, "\t/\topen\t"));
+	assert(strstr(s, "\t/\topen\t"));
+	assert(!strstr(s, "\t/\tfind\t"));
+	assert(strstr(s, "\tCtrl+F\tfind\t"));
 	free(s);
 
-	/* A configured action takes a fixed key. */
-	s = binds("[bindings]\nsort=j\n");
-	assert(strstr(s, "\tj\tsort\t"));
-	assert(!strstr(s, "\tj\tdown\t"));
+	s = binds("[bindings]\nsort=q\n");
+	assert(strstr(s, "\tq\tsort\t"));
+	assert(!strstr(s, "\tq\tquit\t"));
 	free(s);
 	puts("test_binds: ok");
 	return 0;

@@ -46,7 +46,7 @@ int main(void)
 	tf_config_init(&cfg);
 	check(cfg.ratios[0] == 20 && cfg.ratios[1] == 50 && cfg.ratios[2] == 30,
 	      "default ratios");
-	check(cfg.borders == TF_BORDERS_ASCII, "default borders");
+	check(cfg.borders == TF_BORDERS_AUTO, "default borders");
 	check(cfg.highlight == TF_HIGHLIGHT_REVERSE, "default highlight");
 
 	reset(&cfg);

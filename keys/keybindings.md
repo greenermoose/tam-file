@@ -5,29 +5,41 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## Implemented in PH01 (0.1.0)
+## The browser (0.3.0)
 
-- `Up` / `Down` move the cursor in the current pane. `Left` steps to the
-  parent pane; `Right` steps back to the current pane. Panes placehold
-  until PH02 reads real directories.
-- `Home` / `End` and `PageUp` / `PageDown` move by screen and by edge.
-- `Enter` opens the highlighted item; `Ctrl+O` is the same action from
-  any pane. Real openers arrive in PH02.
-- `Ctrl+U` refreshes the view; `Ctrl+L` clears and redraws it.
-- `Ctrl+G` shows the guidance line; `Escape` cancels a prompt.
-- `Ctrl+Q` quits. `q` is not bound: tam-file is an editable surface, so
-  the single-letter quit alias of the read-only programs does not apply.
-- `Ctrl+S` cycles name, natural, size, mtime, and extension sorting.
-- `Ctrl+F` starts an incremental case-insensitive filter. `Enter`
-  accepts it and `Escape` cancels it.
+`libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
+the menus, the help and `--binds`.
 
-## Implemented navigation (0.2.2)
+| Key | Action |
+| --- | --- |
+| `Up` `Down`, `k` `j` | move one row |
+| `PageUp` `PageDown`, `b` `Space` | move one screen |
+| `Home` `End`, `g g` `G` | first and last entry |
+| `Enter`, `Ctrl+O` | open the selected directory |
+| `l`, `h` | enter the selected directory, go to the parent |
+| `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change pane |
+| `~`, `-` | home directory, previous directory |
+| `Ctrl+P` | type a path |
+| `Ctrl+F`, `/` | find: the list narrows as you type |
+| `n` `N` | next and previous match |
+| `Ctrl+S` | sort by name, natural, size, mtime, extension |
+| `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
+| `Ctrl+G`, `Ctrl+E` | help, commands |
+| `Escape` | close a box, prompt or error. Never quits |
+| `q`, `Ctrl+Q` | quit |
 
-- `h` moves to the parent directory and `l` opens the highlighted directory.
-- `j` / `k` and `Up` / `Down` move the cursor.
-- `gg` moves to the first entry and `G` moves to the last entry.
-- `~` opens the home directory and `-` returns to the previous directory.
-- `/` starts incremental find; `Ctrl+P` starts type-ahead path entry.
+In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
+that is accepted stays with its folder until the text is erased.
+
+`Ctrl+S` and `Ctrl+P` differ from the shared standard, where they mean
+save and pause. They are unchanged from 0.2.6.
+
+## Mouse
+
+A click moves to a row, and a click on the current row opens it. A right
+click opens the row's menu; in a prompt it pastes. The wheel scrolls the
+list under the pointer. The words on the bottom row, menu entries and
+`Close` beside an error take a click. A click outside a box closes it.
 
 ## Planned with later phases
 
@@ -40,13 +52,14 @@ changing the built-in meanings.
 
 ## Console and rebinding
 
-Every essential binding uses keys that work on both graphical terminals
-and `TERM=linux`. `Meta` belongs to `tam-pane` and is never read by
-tam-file. User bindings will use the standard `bind <key> <action>` line
-format in `keymap.ini` (PH05); unknown actions and keys are refused.
+Every essential binding works on graphical terminals and on `TERM=linux`.
+`Meta` belongs to `tam-pane` and is never read by tam-file. `keymap.ini`
+rebinds `open`, `guidance`, `refresh`, `redraw`, `sort`, `filter` (find)
+and `quit` under `[bindings]`; a configured key is taken from any other
+action. The shared action files rebind any action in the context
+`tam-file.browser`.
 
-## Listing the keys in effect (0.2.5)
+## Listing the keys in effect
 
-`tam-file --binds` prints the browser's keys after `keymap.ini`, one per
-line: context, key, action and title, separated by tabs. A key that a
-fixed binding hides is left out. Prompt keys are not listed.
+`tam-file --binds` prints the keys in effect, one per line: context, key,
+action and title, separated by tabs. Prompt keys are not listed.

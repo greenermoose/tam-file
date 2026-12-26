@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * tam-file: a pure C17 terminal file manager, PH01 shell.
+ * tam-file: a pure C17 terminal file manager.
  *
  * Exit status: 0 done, 1 a config or runtime error, 2 a usage error.
  */
-#include "binds.h"
 #include "config.h"
 #include "ui.h"
 
@@ -17,10 +16,9 @@
 #include <string.h>
 #include <tam.h>
 #include <tam_uni.h>
-/* Built and tested against libtam 0.20.7 (libtam work/W36). */
-#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
-    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
-#error "tam-file needs libtam 0.20.7 or later"
+#include <tam_tty.h>
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 45
+#error "tam-file needs libtam 0.45.0 or later"
 #endif
 #include <unistd.h>
 
@@ -96,6 +94,69 @@ static int parse_args(int argc, char **argv, const char **config_file,
 	return 0;
 }
 
+/* One event, then the screen it leaves, before any more input: clicks and
+ * questions are read against what is shown. */
+static void handle(struct tf_ui *ui, const tam_tui_event_t *ev)
+{
+	tf_ui_event(ui, ev);
+	if (ui->running)
+		(void)tf_ui_draw(ui);
+}
+
+static int run(struct tf_ui *ui, tam_tty_t *tty)
+{
+	unsigned char buf[512];
+	while (ui->running) {
+		bool loading = tf_ui_loading(ui);
+		/* 50 ms is how a lone Escape is told from a key sequence. */
+		int timeout = tam_tui_waiting(ui->tui) ? 50 : loading ? 0 : -1;
+		int n = tam_tty_read(tty, buf, sizeof buf, timeout);
+		tam_tui_event_t ev;
+		if (n == 0) {
+			if (timeout == 50)
+				while (ui->running &&
+				       tam_tui_timeout(ui->tui, &ev) == 1)
+					handle(ui, &ev);
+			if (loading) {
+				tf_ui_step(ui);
+				(void)tf_ui_draw(ui);
+			}
+			continue;
+		}
+		if (n == TAM_TTY_EOF)
+			break;
+		if (n == TAM_TTY_RESIZED) {
+			int rows, cols;
+			(void)tam_tty_size(tty, &rows, &cols);
+			(void)tam_tui_resize(ui->tui, rows, cols);
+			(void)tf_ui_draw(ui);
+			continue;
+		}
+		if (n < 0) {
+			if (errno == EINTR)
+				continue;
+			fprintf(stderr, "tam-file: terminal read: %s\n",
+			        strerror(errno));
+			return 1;
+		}
+		size_t off = 0;
+		while (off < (size_t)n && ui->running) {
+			int took = tam_tui_feed(ui->tui, buf + off,
+			                        (size_t)n - off);
+			if (took <= 0)
+				break;
+			off += (size_t)took;
+			while (ui->running && tam_tui_next(ui->tui, &ev) == 1)
+				handle(ui, &ev);
+		}
+		if (tf_ui_loading(ui)) {
+			tf_ui_step(ui);
+			(void)tf_ui_draw(ui);
+		}
+	}
+	return 0;
+}
+
 static bool early_exit(int argc, char **argv)
 {
 	for (int i = 1; i < argc; i++) {
@@ -147,10 +208,22 @@ int main(int argc, char **argv)
 	}
 	free(xdg_config_dir);
 
-	if (binds) {
-		tf_binds_print(&cfg, stdout);
+	char key_err[256];
+	tam_tui_actions_t *actions = tf_actions_new(&cfg, true, key_err,
+	                                            sizeof key_err);
+	if (!actions) {
+		fprintf(stderr, "tam-file: %s\n", key_err);
 		tf_config_free(&cfg);
-		return fflush(stdout) == 0 ? 0 : 1;
+		return 1;
+	}
+	if (binds) {
+		if (*key_err)
+			fprintf(stderr, "tam-file: %s\n", key_err);
+		int failed = tf_binds_print(actions, stdout) < 0 ||
+		             fflush(stdout) != 0;
+		tam_tui_actions_free(actions);
+		tf_config_free(&cfg);
+		return failed;
 	}
 
 	char cwd[PATH_MAX];
@@ -158,6 +231,7 @@ int main(int argc, char **argv)
 		if (!getcwd(cwd, sizeof cwd)) {
 			fprintf(stderr, "tam-file: cannot find the current directory: %s\n",
 			        strerror(errno));
+			tam_tui_actions_free(actions);
 			tf_config_free(&cfg);
 			return 1;
 		}
@@ -167,92 +241,31 @@ int main(int argc, char **argv)
 	}
 
 	tam_tty_t tty;
-	if (tam_tty_open(&tty, STDIN_FILENO, STDOUT_FILENO) < 0) {
+	tam_tui_t *tui = NULL;
+	if (tam_tty_open(&tty, STDIN_FILENO, STDOUT_FILENO) == 0) {
+		if (tty.interactive)
+			(void)tam_tty_watch_resize(&tty);
+		const tam_tui_options_t options = { .tty = &tty };
+		tui = tam_tui_open(&options);
+	}
+	if (!tui) {
 		fprintf(stderr, "tam-file: cannot open the terminal\n");
+		tam_tui_actions_free(actions);
 		tf_config_free(&cfg);
 		return 1;
 	}
-	(void)tam_tty_install_restore(&tty);
-	if (tty.interactive)
-		(void)tam_tty_watch_resize(&tty);
-	(void)tam_tty_alt_screen(&tty, true);
-	(void)tam_tty_raw(&tty, true);
-	(void)tam_tty_cursor_visible(&tty, false);
 
-	struct tf_ui ui;
-	tf_ui_init(&ui, &tty, &cfg, startup_dir);
+	static struct tf_ui ui;
+	tf_ui_init(&ui, tui, actions, &cfg, startup_dir);
+	if (*key_err)
+		tf_ui_message(&ui, key_err, true);
 	tf_ui_step(&ui);
+	(void)tf_ui_draw(&ui);
+	int status = run(&ui, &tty);
 
-	tam_key_parser_t keys;
-	tam_key_init(&keys);
-	unsigned char buf[512];
-	bool need_draw = true;
-	bool clear_screen = true;
-	int status = 0;
-
-	while (ui.running) {
-		bool before_complete = ui.parent_browser.complete &&
-		                       ui.current_browser.complete;
-		if (!before_complete) {
-			tf_ui_step(&ui);
-			need_draw = true;
-		}
-		if (need_draw) {
-			tf_ui_draw(&ui, clear_screen);
-			need_draw = false;
-			clear_screen = false;
-		}
-		int timeout = tam_key_pending(&keys) > 0 ? 50 : -1;
-		int n = tam_tty_read(&tty, buf, sizeof buf, timeout);
-		if (n == 0) {
-			tam_key_event_t ev;
-			while (tam_key_timeout(&keys, &ev) == 1) {
-				tf_ui_key(&ui, &ev);
-				need_draw = true;
-				if (!ui.running)
-					break;
-			}
-			continue;
-		}
-		if (n == TAM_TTY_EOF)
-			break;
-		if (n == TAM_TTY_RESIZED) {
-			tf_ui_resize(&ui);
-			need_draw = true;
-			clear_screen = true;
-			continue;
-		}
-		if (n < 0) {
-			if (errno != EINTR) {
-				fprintf(stderr, "tam-file: terminal read: %s\n",
-				        strerror(errno));
-				status = 1;
-				break;
-			}
-			continue;
-		}
-
-		size_t off = 0;
-		while (off < (size_t)n && ui.running) {
-			int took = tam_key_feed(&keys, buf + off, (size_t)n - off);
-			if (took <= 0)
-				break;
-			off += (size_t)took;
-			tam_key_event_t ev;
-			while (tam_key_next(&keys, &ev) == 1) {
-				tf_ui_key(&ui, &ev);
-				need_draw = true;
-				if (!ui.running)
-					break;
-			}
-		}
-	}
-
-	(void)tam_tty_cursor_visible(&tty, true);
-	(void)tam_tty_alt_screen(&tty, false);
-	tam_tty_close(&tty);
-	tf_browser_cancel(&ui.parent_browser);
-	tf_browser_cancel(&ui.current_browser);
+	tf_ui_close(&ui);
+	tam_tui_close(tui);
+	tam_tui_actions_free(actions);
 	tf_config_free(&cfg);
 	return status;
 }

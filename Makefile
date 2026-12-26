@@ -37,17 +37,16 @@ B ?= build
 PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
-# libtam, linked statically (it ships only libtam.a). 0.15.0 or later:
-# from that version tam.h leaves feature macros to the program.
-LIBTAM_MIN = 0.20.7
+# libtam and its terminal interface, libtam-tui, linked statically.
+LIBTAM_MIN = 0.45.0
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
-LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && echo yes)
+LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
 ifeq ($(LIBTAM_OK),)
 $(error tam-file needs libtam $(LIBTAM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
 endif
-LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
-LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
+LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
+LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 endif
 
 CFLAGS ?= -O2 -g
@@ -55,11 +54,12 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_POSIX_C_SOURCE=200809L -DTAM_FILE_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/config.c src/layout.c src/ui.c src/browser.c src/binds.c
+CORE_SRCS = src/config.c src/ui.c src/browser.c src/binds.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_config test_layout test_browser test_ui test_binds
+TEST_NAMES = test_config test_browser test_ui test_binds
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
+PTY_TEST = $(B)/tests/test_pty
 
 .PHONY: all _all check _check test sanitize _sanitize install _install uninstall _uninstall clean _clean
 
@@ -85,9 +85,10 @@ check:
 	+@$(RUN_SESSION) "tam-file: check" $(MAKE) --no-print-directory _check
 
 _check:
-	+@$(RUN_STAGE) "Build tam-file and tests" $(MAKE) $(PAR) --no-print-directory $(B)/tam-file $(TEST_BINS)
+	+@$(RUN_STAGE) "Build tam-file and tests" $(MAKE) $(PAR) --no-print-directory $(B)/tam-file $(TEST_BINS) $(PTY_TEST)
 	@$(RUN_EACH) "Unit tests" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests" env TAM_FILE_SANITIZE="$(TAM_FILE_SANITIZE)" sh tests/cli.sh "$(B)/tam-file" "$(VERSION)"
+	@$(RUN_STAGE) "Pseudo-terminal test" $(PTY_TEST) "$(B)/tam-file"
 ifneq ($(TAM_FILE_SANITIZE),1)
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-file" "$(VERSION)"
 endif

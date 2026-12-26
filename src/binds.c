@@ -1,108 +1,139 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * tam-file: printing the keys in effect.
- *
- * The order here follows tf_ui_key in ui.c, where the first match wins:
- * configured actions, then fixed keys, with "open" tried after the path,
- * find, home and back keys. A change to ui.c's keys belongs here too.
+ * tam-file: the keys. libtam-tui turns this one table into the keys, the
+ * hints, the menus, the help and --binds.
  */
 #include "binds.h"
 
 #include <string.h>
 
-struct fixed {
-	const char *key;
-	const char *action;
-	const char *title;
-};
-
-static const char *const titles[TF_ACT_COUNT] = {
-	"Open the selected item", "Show or hide guidance",
-	"Refresh the view", "Redraw the screen", "Change the sort order",
-	"Filter entries", "Quit"
-};
-
-/* Tried after the configured actions other than open. */
-static const struct fixed before_open[] = {
-	{ "Ctrl+P", "path", "Enter a path" },
-	{ "/", "find", "Find as you type" },
-	{ "~", "home", "Go to the home directory" },
-	{ "-", "back", "Go to the previous directory" },
-};
-
-/* Tried after open. */
-static const struct fixed after_open[] = {
-	{ "j", "down", "Move down" },
-	{ "k", "up", "Move up" },
-	{ "h", "parent", "Go to the parent directory" },
-	{ "l", "enter", "Enter the selected directory" },
-	{ "g", "first", "Go to the first entry (press twice)" },
-	{ "G", "last", "Go to the last entry" },
-	{ "Up", "up", "Move up" },
-	{ "Down", "down", "Move down" },
-	{ "Home", "first", "Go to the first entry" },
-	{ "End", "last", "Go to the last entry" },
-	{ "PageUp", "page-up", "Move up a screen" },
-	{ "PageDown", "page-down", "Move down a screen" },
-	{ "Left", "pane-left", "Move to the pane on the left" },
-	{ "Right", "pane-right", "Move to the pane on the right" },
-	{ "Escape", "cancel", "Hide guidance" },
-};
-
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-struct printer {
-	FILE *out;
-	tam_key_event_t seen[TF_ACT_COUNT + 1 + COUNT(before_open) +
-	                     COUNT(after_open)];
-	size_t n;
+static const tam_tui_action_t builtin[] = {
+	{ "guidance", "Help", { "Ctrl+G" }, TAM_TUI_HINT },
+	{ "execute", "Commands", { "Ctrl+E" }, TAM_TUI_HINT },
+	{ "open", "Open", { "Enter", "Ctrl+O" }, TAM_TUI_MENU },
+	{ "parent", "Go to the parent directory", { "h" }, TAM_TUI_MENU },
+	{ "enter", "Enter the selected directory", { "l" }, 0 },
+	{ "up", "Move up", { "Up", "k" }, 0 },
+	{ "down", "Move down", { "Down", "j" }, 0 },
+	{ "page-up", "Move up a screen", { "PageUp", "b" }, 0 },
+	{ "page-down", "Move down a screen", { "PageDown", "Space" }, 0 },
+	{ "first", "Go to the first entry", { "Home", "g g" }, 0 },
+	{ "last", "Go to the last entry", { "End", "G" }, 0 },
+	{ "left", "Move to the left pane", { "Left" }, 0 },
+	{ "right", "Move to the right pane", { "Right" }, 0 },
+	{ "next-pane", "Next pane", { "Tab" }, 0 },
+	{ "previous-pane", "Previous pane", { "Shift+Tab", "Alt+i" }, 0 },
+	{ "find", "Find, narrowing the list", { "Ctrl+F", "/" }, TAM_TUI_MENU },
+	{ "find-next", "Find next", { "n" }, 0 },
+	{ "find-previous", "Find previous", { "N" }, 0 },
+	{ "path", "Enter a path", { "Ctrl+P" }, 0 },
+	{ "home", "Go to the home directory", { "~" }, 0 },
+	{ "back", "Go to the previous directory", { "-" }, 0 },
+	{ "sort", "Change the sort order", { "Ctrl+S" }, TAM_TUI_MENU },
+	{ "update", "Refresh the view", { "Ctrl+U" }, 0 },
+	{ "clear-screen", "Redraw the screen", { "Ctrl+L" }, 0 },
+	{ "cancel", "Close or cancel", { "Escape" }, 0 },
+	{ "quit", "Quit", { "Ctrl+Q", "q" }, 0 },
 };
 
-static void put(struct printer *p, const tam_key_event_t *key,
-                const char *action, const char *title)
+/* The action each keymap.ini name stands for, in enum tf_action order. */
+static const char *const configured[TF_ACT_COUNT] = {
+	"open", "guidance", "update", "clear-screen", "sort", "find",
+	"quit"
+};
+
+/* The key names keymap.ini asked for. The library keeps pointers to the
+ * table's strings, so these live as long as the program. */
+static char names[TF_ACT_COUNT][64];
+
+static bool same_key(const char *name, const tam_key_event_t *key)
 {
-	if (key->type == TAM_KEY_NONE)
-		return;
-	for (size_t i = 0; i < p->n; i++)
-		if (tf_key_equal(&p->seen[i], key))
-			return;
-	p->seen[p->n++] = *key;
-	char name[64];
-	(void)tam_key_name_format(key, name, sizeof name);
-	fprintf(p->out, "Browser\t%s\t%s\t%s\n", name, action, title);
+	tam_key_event_t other;
+	return tam_key_name_parse(name, &other) && tf_key_equal(&other, key);
 }
 
-static void put_action(struct printer *p, const struct tf_config *cfg,
-                       enum tf_action action)
+static void drop_key(tam_tui_action_t *action, const tam_key_event_t *key)
 {
-	tam_key_event_t key;
-	tf_action_key(cfg, action, &key);
-	put(p, &key, tf_action_name(action), titles[action]);
+	int n = 0;
+	for (int i = 0; i < TAM_TUI_KEYS_MAX && action->keys[i]; i++)
+		if (!same_key(action->keys[i], key))
+			action->keys[n++] = action->keys[i];
+	while (n < TAM_TUI_KEYS_MAX)
+		action->keys[n++] = NULL;
 }
 
-static void put_named(struct printer *p, const char *keyname,
-                      const char *action, const char *title)
+/* A configured key replaces the action's first key and is taken from
+ * every other action. "open", "find" and "quit" keep their second key. */
+static void apply_config(tam_tui_action_t *table, const struct tf_config *cfg)
 {
-	tam_key_event_t key;
-	if (tam_key_name_parse(keyname, &key))
-		put(p, &key, action, title);
-}
-
-void tf_binds_print(const struct tf_config *cfg, FILE *out)
-{
-	static const enum tf_action first[] = {
-		TF_ACT_QUIT, TF_ACT_GUIDANCE, TF_ACT_REFRESH, TF_ACT_REDRAW,
-		TF_ACT_SORT, TF_ACT_FILTER
+	static const char *const second[TF_ACT_COUNT] = {
+		"Ctrl+O", NULL, NULL, NULL, NULL, "/", "q"
 	};
-	struct printer p = { .out = out };
-	for (size_t i = 0; i < COUNT(first); i++)
-		put_action(&p, cfg, first[i]);
-	for (size_t i = 0; i < COUNT(before_open); i++)
-		put_named(&p, before_open[i].key, before_open[i].action,
-		          before_open[i].title);
-	put_action(&p, cfg, TF_ACT_OPEN);
-	put_named(&p, "Ctrl+O", "open", titles[TF_ACT_OPEN]);
-	for (size_t i = 0; i < COUNT(after_open); i++)
-		put_named(&p, after_open[i].key, after_open[i].action,
-		          after_open[i].title);
+	for (int a = 0; a < TF_ACT_COUNT; a++) {
+		if (!cfg->bindings[a].set)
+			continue;
+		const tam_key_event_t *key = &cfg->bindings[a].key;
+		(void)tam_key_name_format(key, names[a], sizeof names[a]);
+		for (size_t i = 0; i < COUNT(builtin); i++) {
+			tam_tui_action_t *entry = &table[i];
+			if (strcmp(entry->id, configured[a]) != 0) {
+				drop_key(entry, key);
+				continue;
+			}
+			memset(entry->keys, 0, sizeof entry->keys);
+			entry->keys[0] = names[a];
+			if (second[a] && !same_key(second[a], key)) {
+				/* Unless keymap.ini gave it to another action. */
+				bool taken = false;
+				for (int o = 0; o < TF_ACT_COUNT; o++)
+					if (o != a && cfg->bindings[o].set &&
+					    same_key(second[a], &cfg->bindings[o].key))
+						taken = true;
+				if (!taken)
+					entry->keys[1] = second[a];
+			}
+		}
+	}
+}
+
+tam_tui_actions_t *tf_actions_new(const struct tf_config *cfg, bool user,
+                                  char *err, size_t errlen)
+{
+	static tam_tui_action_t table[COUNT(builtin)];
+	memcpy(table, builtin, sizeof builtin);
+	if (errlen)
+		err[0] = '\0';
+	apply_config(table, cfg);
+	tam_tui_actions_t *a = tam_tui_actions_new("tam-file");
+	if (!a || tam_tui_actions_add(a, TF_VIEW, table, COUNT(table)) < 0) {
+		snprintf(err, errlen, "out of memory");
+		tam_tui_actions_free(a);
+		return NULL;
+	}
+	if (tam_tui_actions_load(a, user, NULL, err, errlen) < 0) {
+		/* The built-in keys stand when only a user file is wrong. */
+		char quit[64];
+		if (!tam_tui_actions_key(a, TF_VIEW, "quit", quit, sizeof quit)) {
+			tam_tui_actions_free(a);
+			return NULL;
+		}
+	}
+	return a;
+}
+
+static int write_line(void *ctx, const char *line, size_t len)
+{
+	FILE *out = ctx;
+	/* The context is shown as "Browser", as tam-file 0.2.5 printed it. */
+	if (len == 0 || fputc(line[0] == 'b' ? 'B' : line[0], out) == EOF ||
+	    fwrite(line + 1, 1, len - 1, out) != len - 1)
+		return -1;
+	return 0;
+}
+
+int tf_binds_print(const tam_tui_actions_t *actions, FILE *out)
+{
+	return tam_tui_actions_binds(actions, write_line, out);
 }

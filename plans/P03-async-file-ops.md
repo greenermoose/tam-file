@@ -1,8 +1,8 @@
 # P03: Async file operations and task scheduler
 
 - **Phase:** PH03
-- **Status:** not started (target version 0.3.0)
-- **Versions:** 0.3.0
+- **Status:** not started (target version 0.4.0)
+- **Versions:** 0.4.0
 
 ## Goal
 
@@ -10,7 +10,7 @@ Safe, non-blocking file manipulation with live progress tracking.
 
 ## Versions
 
-- **0.3.0:**
+- **0.4.0:**
   - Selection model (`Space`, visual range, select all, invert) and
     cross-directory yank/cut registers.
   - Background task scheduler (worker queue + `poll()` pipe

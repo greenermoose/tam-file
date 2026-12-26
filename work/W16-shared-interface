@@ -1,0 +1,41 @@
+W16 THE SHARED TERMINAL INTERFACE (0.3.0)
+
+Date: 2026-12-26
+AI harness: Claude Code
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Plan: Do the next work slice for Tamlinux 0.9. Coordinate with
+  the other agents."
+  Fred: "Start the plan"
+
+DONE
+
+  - Drawing, lists, status line, prompts, menus, help, keys and mouse go
+    through libtam-tui 0.45.0. src/layout.c is gone.
+  - Kept from 0.2.6: panes, navigation, history, sorting, per-folder
+    state, path entry, keymap.ini, theme.ini and --binds.
+  - Changed, as the approved design says: find narrows the list (both
+    Ctrl+F and /), q quits, long folders scroll, the parent pane stands
+    on the current folder, the preview shows size and date.
+  - Action names follow the shared standard: guidance, execute, update,
+    clear-screen. Ctrl+S (sort) and Ctrl+P (path) still differ from it.
+  - A large folder no longer waits for a key to finish loading.
+  - make test and make sanitize pass, with every task driven by key and
+    every control by mouse on a screen in memory, and the built program
+    in a pseudo-terminal.
+  - In tam-last on a headless tam-pane the first screen drew. No keys
+    could be sent there.
+
+FAILED
+
+  - Keys did not reach tam-last on the private headless compositor, by
+    wtype or by tam-pane's send_key.
+  - Not tried: tam-balm and the Linux console, which need a text VT.
+
+HANDOFF
+
+  Fred's check in tam-last, tam-balm and on the console is what is left.
+  For libtam: its shared tables name the actions help and commands, where
+  the standard says guidance and execute; tam-file renames them.
