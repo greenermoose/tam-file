@@ -121,16 +121,20 @@ int main(int argc, char **argv)
 	expect("Ctrl+E Commands");
 	expect("\033[?1049h");
 	expect("\033[?1000h");
+	expect("\033[?1003h");
 	expect("QQQQ/");
-	/* Two clicks open a row of the middle pane: QQQQ, then "..". */
-	type("\033[<0;31;4M\033[<0;31;4m");
+	/* The pointer chooses QQQQ in the center and a click moves into it;
+	 * then a click on ".." on the left goes up again. */
+	type("\033[<35;25;3M");
 	expect("> QQQQ/");
-	type("\033[<0;31;4M\033[<0;31;4m");
+	type("\033[<0;25;3M\033[<0;25;3m");
 	expect("ZEBRA");
-	type("\033[<0;31;2M\033[<0;31;2m");
-	expect("> ../");
-	type("\033[<0;31;2M\033[<0;31;2m");
-	expect("AAAA");
+	type("\033[<35;5;2M");
+	expect("> ..");
+	type("\033[<0;5;2M\033[<0;5;2m");
+	expect("tam-file-pty");
+	type("\t");
+	expect("> AAAA/");
 	/* A lone Escape, which the program tells from a sequence. */
 	type("/QQ");
 	expect("Find:");
@@ -145,6 +149,7 @@ int main(int argc, char **argv)
 
 	type("q");
 	expect("\033[?1049l");
+	expect("\033[?1003l");
 	expect("\033[?1000l");
 	int status = 0;
 	if (waitpid(child, &status, 0) != child || !WIFEXITED(status) ||

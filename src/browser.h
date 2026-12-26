@@ -4,6 +4,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 #include <time.h>
 
@@ -30,6 +31,7 @@ struct tf_browser_entry {
 	time_t mtime;
 	dev_t device;
 	ino_t inode;
+	bool up; /* the folder that holds the others, not one of them */
 };
 
 struct tf_browser {
@@ -44,6 +46,8 @@ struct tf_browser {
 	enum tf_sort_mode sort_mode;
 	char filter[128];
 	bool show_hidden;
+	bool dirs_only; /* set after tf_browser_start: list only folders */
+	bool skipped_hidden; /* there are hidden entries that are not listed */
 	bool complete;
 	bool failed;
 	char error[160];
@@ -51,11 +55,10 @@ struct tf_browser {
 
 int tf_browser_start(struct tf_browser *browser, const char *path,
                      bool show_hidden);
-/* List "..", standing for the directory `parent`, before every entry.
- * A narrowed list leaves it out. */
-void tf_browser_add_up(struct tf_browser *browser, const char *parent);
-bool tf_browser_is_up(const struct tf_browser_entry *entry);
-/* The number of ".." rows shown: 0 or 1. */
+/* List `label` (".." or "/"), standing for the folder that is being listed,
+ * before every entry. A narrowed list leaves it out. */
+void tf_browser_add_up(struct tf_browser *browser, const char *label);
+/* The number of those rows shown: 0 or 1. */
 size_t tf_browser_up_rows(const struct tf_browser *browser);
 void tf_browser_cancel(struct tf_browser *browser);
 bool tf_browser_step(struct tf_browser *browser, size_t batch);
@@ -65,6 +68,10 @@ void tf_browser_set_sort(struct tf_browser *browser,
 void tf_browser_set_filter(struct tf_browser *browser,
                            const char *filter);
 const char *tf_browser_sort_name(enum tf_sort_mode mode);
+/* The visible row called `name`, or SIZE_MAX. */
+size_t tf_browser_index(const struct tf_browser *browser, const char *name);
+/* List `name` though it is hidden. False when there is no such file. */
+bool tf_browser_include(struct tf_browser *browser, const char *name);
 const struct tf_browser_entry *tf_browser_get(
 	const struct tf_browser *browser, size_t index);
 

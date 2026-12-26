@@ -46,8 +46,8 @@ DESIGN PHILOSOPHY
 
 CORE FEATURES (PLANNED)
 
-- Three-pane Miller-column layout (parent / current / preview) with
-  configurable column ratios and multi-tab support.
+- Three columns: folders, the chosen folder's contents, and the chosen
+  file's details and text, with configurable ratios (0.3.4); tabs later.
 - Shared Tamlinux navigation keys, with optional Vim-style user keymaps;
   visual/multi-select mode, cross-directory yank/cut/paste, bulk rename
   via $EDITOR (tam-edit), and trash/permanent delete.
@@ -75,7 +75,7 @@ just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 BUILD AND TRY
 
 Prerequisites: a C17 compiler, POSIX libc, GNU Make and libtam (libtam.a,
-0.45.0 or later with libtam-tui). From this repository:
+0.46.0 or later with libtam-tui). From this repository:
 
   make
   make test
@@ -94,7 +94,7 @@ WHERE THINGS ARE
   arch/            architecture: data structures, algorithms,
                    evaluations
   Makefile         strict C17 build, tests and sanitizers
-  src/             C sources: config, browser, binds, ui and main
+  src/             C sources: config, browser, preview, binds, ui, main
   tests/           C unit tests and the CLI test script
   playpen/         example INI files for trying the shell
   plans/           one plan per work phase (P01, P02, ...)

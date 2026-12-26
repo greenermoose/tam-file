@@ -45,6 +45,21 @@ opening.
   - The parent pane is empty at `/` and takes no focus. It listed `/` a
     second time.
 
+- **0.3.4** (Fred's design of 2026-12-26, in place of the layout above):
+  - Left: folders only. The first row stays in view and is the folder that
+    holds the others: `..` goes up, and at the top it is `/`. The folder
+    shown in the center always has a row here, hidden or not.
+  - Center: what is in the folder chosen on the left. Choosing a folder in
+    the center makes it the folder shown on the left.
+  - Right: a file's details, and its text below them. Up to 1 MiB is read,
+    a part at a time. Pipes, devices and the kernel's own files are never
+    read. A link shows where it goes.
+  - The pointer chooses. A click on a folder on the left, or on a file in
+    the center, locks it: the choice moves but what is shown stays. Another
+    click unlocks it. A click on a folder in the center moves into it, and
+    a click on a link goes to its destination.
+  - Needs `libtam` 0.46.0.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

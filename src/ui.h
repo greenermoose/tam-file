@@ -1,11 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The three-pane browser, drawn and driven through libtam-tui. */
+/*
+ * Three columns, drawn and driven through libtam-tui:
+ *
+ *   left    folders. The first row stands for the folder that holds the
+ *           others: ".." opens it, and at the top it is "/" itself.
+ *   center  what is in the folder chosen on the left.
+ *   right   the details and text of the entry chosen in the center.
+ *
+ * Choosing follows the pointer and the arrow keys. A click locks a column:
+ * the choice still moves, but what it shows stays until a click elsewhere.
+ */
 #ifndef TAM_FILE_UI_H
 #define TAM_FILE_UI_H
 
 #include "binds.h"
 #include "browser.h"
 #include "config.h"
+#include "preview.h"
 
 #include <limits.h>
 #include <tam_tui.h>
@@ -16,9 +27,18 @@ enum tf_prompt {
 	TF_PROMPT_PATH
 };
 
-/* One list pane, as the library asks for its rows. */
+enum tf_column {
+	TF_LEFT = 0,
+	TF_CENTER,
+	TF_RIGHT
+};
+
+struct tf_ui;
+
+/* One list, as the library asks for its rows. */
 struct tf_pane {
-	const struct tf_browser *browser;
+	const struct tf_ui *ui;
+	int column;
 	char cell[NAME_MAX + 3]; /* "/", the name, a sign and NUL */
 };
 
@@ -26,17 +46,23 @@ struct tf_ui {
 	const struct tf_config *cfg;
 	tam_tui_t *tui;
 	const tam_tui_actions_t *actions;
-	const char *startup_dir; /* the directory shown */
-	char message[PATH_MAX];
+	char message[PATH_MAX + 64];
 	bool error;          /* the message is an error */
-	int active;          /* 0 parent, 1 current */
+	int active;          /* the column that keys go to */
+	bool open[3];        /* a narrow window closes columns */
 	bool running;
-	bool seek_parent;    /* put the parent pane on the current directory */
-	bool seek_first;     /* put the cursor on the first entry after ".." */
-	enum tf_prompt prompt;
+	char folder[PATH_MAX]; /* the folder shown in the center */
+	struct tf_browser browsers[2]; /* left and center */
 	tam_tui_list_t lists[2];
 	struct tf_pane panes[2];
-	char filter_before[128];
+	struct tf_preview preview;
+	tam_tui_view_t view;
+	bool locked[2];      /* what the column's choice shows stays */
+	bool seeking[2];     /* choose a row when the list has loaded */
+	char seek[NAME_MAX + 1]; /* that row in the center; "" for the first */
+	enum tf_prompt prompt;
+	char find_before[128];           /* the narrowing before this find */
+	char chosen_before[NAME_MAX + 1]; /* and the row */
 	char history[32][PATH_MAX];
 	size_t history_count;
 	size_t history_index;
@@ -44,17 +70,15 @@ struct tf_ui {
 		char path[PATH_MAX];
 		enum tf_sort_mode sort_mode;
 		char filter[128];
-	} folders[32];
-	size_t folder_count;
-	struct tf_browser parent_browser;
-	struct tf_browser current_browser;
+	} saved[32];
+	size_t saved_count;
 };
 
 void tf_ui_init(struct tf_ui *ui, tam_tui_t *tui,
                 const tam_tui_actions_t *actions,
                 const struct tf_config *cfg, const char *startup_dir);
 void tf_ui_close(struct tf_ui *ui);
-/* Read more of a directory that is still loading. */
+/* Read more of a folder or file that is still loading. */
 void tf_ui_step(struct tf_ui *ui);
 bool tf_ui_loading(const struct tf_ui *ui);
 /* Draw one frame. */

@@ -1,0 +1,44 @@
+W18 THREE COLUMNS (0.3.4)
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "I'd like to change the UI and UX at a fundamental level." Left
+  column for choosing a folder, with ".." first until "/"; center for its
+  contents; right for the chosen file's details and contents.
+  Fred: "When using the mouse, moving over a folder in the left column
+  shows the list of sub-folders and files in the center column. Clicking
+  on a folder locks it in place". Clicking again unlocks. Clicking a
+  folder in the center moves into it; clicking a link follows it.
+  Fred: "Clicking a file in the center column locks it in place, just
+  like clicking a folder in the left column."
+
+DONE
+
+  - src/ui.c rewritten around the three columns; src/preview.c is new.
+    plans/P02 and keys/keybindings.md have the rules.
+  - make test and make sanitize pass: each rule by pointer and by key on
+    a screen in memory, and the built program in a pseudo-terminal.
+
+CHOSEN WITHOUT ASKING
+
+  - A locked file holds its folder too, so passing over the left column
+    does not lose it.
+  - A choice made while something is locked goes back to what is shown
+    when the pointer leaves the column.
+  - Links to folders are listed in the center only, and followed to
+    their real place.
+  - Escape unlocks. The default ratios are 20 30 50, to give text room.
+
+FAILED
+
+  - The first version let a pass over ".." take effect later, when a
+    file was unlocked. A test found it.
+  - Not tried: tam-balm and the console, which need a text VT.
+
+HANDOFF
+
+  Fred's trial goes on with 0.3.4.

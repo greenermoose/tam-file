@@ -44,7 +44,7 @@ int main(void)
 	struct tf_config cfg;
 
 	tf_config_init(&cfg);
-	check(cfg.ratios[0] == 20 && cfg.ratios[1] == 50 && cfg.ratios[2] == 30,
+	check(cfg.ratios[0] == 20 && cfg.ratios[1] == 30 && cfg.ratios[2] == 50,
 	      "default ratios");
 	check(cfg.borders == TF_BORDERS_AUTO, "default borders");
 	check(cfg.highlight == TF_HIGHLIGHT_REVERSE, "default highlight");
@@ -139,7 +139,7 @@ int main(void)
 	      ev.mods == TAM_MOD_CTRL, "default filter key");
 
 	tf_config_free(&cfg);
-	check(cfg.startup_dir == NULL && cfg.ratios[1] == 50,
+	check(cfg.startup_dir == NULL && cfg.ratios[1] == 30,
 	      "free restores defaults");
 	puts("test_config: ok");
 	return 0;

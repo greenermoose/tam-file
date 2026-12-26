@@ -77,6 +77,29 @@ int main(void)
 	check(saw_hidden, "dot name is present");
 	tf_browser_cancel(&browser);
 
+	/* Folders only, below a row for the folder itself, whatever the order;
+	 * and a hidden one when it is asked for. */
+	check(tf_browser_start(&browser, dir, false) == 0, "start folders");
+	browser.dirs_only = true;
+	tf_browser_add_up(&browser, "..");
+	scan(&browser);
+	check(browser.visible_count == 2 && tf_browser_up_rows(&browser) == 1,
+	      "only folders and the way up");
+	for (int mode = 0; mode < TF_SORT_COUNT; mode++) {
+		tf_browser_set_sort(&browser, (enum tf_sort_mode)mode);
+		check(tf_browser_get(&browser, 0)->up, "the way up is first");
+	}
+	check(tf_browser_index(&browser, "alpha") == 1, "find by name");
+	check(tf_browser_index(&browser, "..") == SIZE_MAX, "it has no name");
+	check(!tf_browser_include(&browser, "nothing"), "include what is missing");
+	check(tf_browser_include(&browser, ".hidden") &&
+	      tf_browser_include(&browser, ".hidden") &&
+	      browser.visible_count == 3, "include a hidden entry once");
+	tf_browser_set_filter(&browser, "alp");
+	check(browser.visible_count == 1 && tf_browser_up_rows(&browser) == 0,
+	      "narrowing leaves out the way up");
+	tf_browser_cancel(&browser);
+
 	char sort_dir[] = "/tmp/tam-file-sort-XXXXXX";
 	check(mkdtemp(sort_dir) != NULL, "create sort fixture");
 	char name[1024];

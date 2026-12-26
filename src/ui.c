@@ -1,139 +1,284 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/*
- * tam-file: the three-pane browser. libtam-tui draws the screen, lists,
- * status line, prompts, menus and help; this file holds what they show
- * and what each action does.
- */
 #include "ui.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 
 #ifndef TAM_FILE_VERSION
 #define TAM_FILE_VERSION "unknown"
 #endif
 
-/* ---- Paths and folder state ----------------------------------------- */
+/* Entries read at once before drawing, so that an ordinary folder appears
+ * whole and only a large one fills in. */
+#define FIRST_READ 1024
 
-static bool resolve_dir(const char *path, char resolved[PATH_MAX])
+/* ---- Paths ---------------------------------------------------------- */
+
+static bool is_top(const char *path)
 {
-	if (!path || !*path)
-		return false;
-	if (path[0] == '/') {
-		snprintf(resolved, PATH_MAX, "%s", path);
-		return true;
-	}
-	char cwd[PATH_MAX];
-	if (!getcwd(cwd, sizeof cwd))
-		return false;
-	return snprintf(resolved, PATH_MAX, "%s/%s", cwd, path) < PATH_MAX;
+	return strcmp(path, "/") == 0;
+}
+
+static const char *base_name(const char *path)
+{
+	const char *slash = strrchr(path, '/');
+	return slash ? slash + 1 : path;
 }
 
 static void parent_of(const char *path, char parent[PATH_MAX])
 {
 	snprintf(parent, PATH_MAX, "%s", path);
-	size_t len = strlen(parent);
-	while (len > 1 && parent[len - 1] == '/')
-		parent[--len] = '\0';
-	char *slash = len > 1 ? strrchr(parent, '/') : NULL;
-	if (slash)
+	char *slash = strrchr(parent, '/');
+	if (slash && slash != parent)
 		*slash = '\0';
-	if (!slash || !*parent)
+	else
 		snprintf(parent, PATH_MAX, "/");
 }
 
 static bool join(char out[PATH_MAX], const char *dir, const char *name)
 {
-	size_t len = strlen(dir);
-	const char *sep = len && dir[len - 1] == '/' ? "" : "/";
-	return snprintf(out, PATH_MAX, "%s%s%s", dir, sep, name) < PATH_MAX;
+	return snprintf(out, PATH_MAX, "%s%s%s", dir, is_top(dir) ? "" : "/",
+	                name) < PATH_MAX;
 }
 
-static size_t find_folder_state(const struct tf_ui *ui, const char *path)
+/* ---- The two lists -------------------------------------------------- */
+
+static const struct tf_browser_entry *chosen(const struct tf_ui *ui,
+                                             int column)
 {
-	for (size_t i = 0; i < ui->folder_count; i++)
-		if (strcmp(ui->folders[i].path, path) == 0)
-			return i;
-	return ui->folder_count;
+	return tf_browser_get(&ui->browsers[column],
+	                      ui->lists[column].current);
 }
 
-static void save_browser_state(struct tf_ui *ui,
-                               const struct tf_browser *browser)
+/* The folder a row on the left stands for. */
+static bool folder_of(const struct tf_ui *ui,
+                      const struct tf_browser_entry *entry,
+                      char out[PATH_MAX])
 {
+	const char *base = ui->browsers[TF_LEFT].path;
+	if (!entry || !base)
+		return false;
+	if (entry->up)
+		return snprintf(out, PATH_MAX, "%s", base) < PATH_MAX;
+	return join(out, base, entry->name);
+}
+
+/* Is this the row whose contents the next column shows? */
+static bool is_shown(const struct tf_ui *ui, int column,
+                     const struct tf_browser_entry *entry)
+{
+	if (column == TF_CENTER)
+		return *ui->preview.path &&
+		       strcmp(entry->name, ui->preview.name) == 0;
+	char path[PATH_MAX];
+	return folder_of(ui, entry, path) && strcmp(path, ui->folder) == 0;
+}
+
+/* The first entry, or the row for the folder itself when it is alone. */
+static size_t first_row(const struct tf_browser *browser)
+{
+	size_t up = tf_browser_up_rows(browser);
+	return browser->visible_count > up ? up : 0;
+}
+
+static void choose(struct tf_ui *ui, int column, const char *name)
+{
+	size_t row = tf_browser_index(&ui->browsers[column], name);
+	ui->lists[column].current = row != SIZE_MAX ? row :
+		first_row(&ui->browsers[column]);
+}
+
+/* ---- Sorting and narrowing kept for each folder ---------------------- */
+
+static size_t find_saved(const struct tf_ui *ui, const char *path)
+{
+	size_t i = 0;
+	while (i < ui->saved_count && strcmp(ui->saved[i].path, path) != 0)
+		i++;
+	return i;
+}
+
+/* The left column is never narrowed for long, so only its order is kept. */
+static void save_state(struct tf_ui *ui, int column)
+{
+	const struct tf_browser *browser = &ui->browsers[column];
 	if (!browser->path)
 		return;
-	size_t i = find_folder_state(ui, browser->path);
-	if (i == ui->folder_count) {
-		if (i >= sizeof ui->folders / sizeof ui->folders[0])
+	size_t i = find_saved(ui, browser->path);
+	if (i == ui->saved_count) {
+		if (i >= sizeof ui->saved / sizeof ui->saved[0])
 			return;
-		snprintf(ui->folders[i].path, sizeof ui->folders[i].path,
-		         "%s", browser->path);
-		ui->folder_count++;
+		snprintf(ui->saved[i].path, sizeof ui->saved[i].path, "%s",
+		         browser->path);
+		ui->saved[i].filter[0] = '\0';
+		ui->saved_count++;
 	}
-	ui->folders[i].sort_mode = browser->sort_mode;
-	snprintf(ui->folders[i].filter, sizeof ui->folders[i].filter,
-	         "%s", browser->filter);
+	ui->saved[i].sort_mode = browser->sort_mode;
+	if (column == TF_CENTER)
+		snprintf(ui->saved[i].filter, sizeof ui->saved[i].filter,
+		         "%s", browser->filter);
 }
 
-static void restore_browser_state(struct tf_ui *ui, struct tf_browser *browser)
+static void restore_state(struct tf_ui *ui, int column)
 {
-	if (!browser->path)
+	struct tf_browser *browser = &ui->browsers[column];
+	size_t i = browser->path ? find_saved(ui, browser->path) :
+		ui->saved_count;
+	if (i == ui->saved_count)
 		return;
-	size_t i = find_folder_state(ui, browser->path);
-	if (i < ui->folder_count) {
-		tf_browser_set_sort(browser, ui->folders[i].sort_mode);
-		tf_browser_set_filter(browser, ui->folders[i].filter);
+	tf_browser_set_sort(browser, ui->saved[i].sort_mode);
+	if (column == TF_CENTER)
+		tf_browser_set_filter(browser, ui->saved[i].filter);
+}
+
+/* ---- Showing folders and files -------------------------------------- */
+
+static void read_list(struct tf_ui *ui, int column, const char *path)
+{
+	struct tf_browser *browser = &ui->browsers[column];
+	save_state(ui, column);
+	(void)tf_browser_start(browser, path, ui->cfg->show_hidden);
+	if (column == TF_LEFT) {
+		browser->dirs_only = true;
+		tf_browser_add_up(browser, is_top(path) ? "/" : "..");
 	}
+	restore_state(ui, column);
+	memset(&ui->lists[column], 0, sizeof ui->lists[column]);
+	(void)tf_browser_step(browser, FIRST_READ);
+	ui->seeking[column] = true;
 }
 
-/* Nothing is above "/": its parent pane stays empty and takes no focus. */
-static bool has_parent(const struct tf_ui *ui)
+/* Show a folder in the center, standing on `seek`. */
+static void show_folder(struct tf_ui *ui, const char *path, const char *seek)
 {
-	return ui->parent_browser.path != NULL;
-}
-
-/* Show `path`, which is absolute. */
-static void load(struct tf_ui *ui, const char *path)
-{
-	char resolved[PATH_MAX], parent[PATH_MAX];
-	snprintf(resolved, sizeof resolved, "%s", path);
-	parent_of(resolved, parent);
-	save_browser_state(ui, &ui->current_browser);
-	save_browser_state(ui, &ui->parent_browser);
-	tf_browser_cancel(&ui->current_browser);
-	tf_browser_cancel(&ui->parent_browser);
-	if (tf_browser_start(&ui->current_browser, resolved,
-	                     ui->cfg->show_hidden) != 0)
-		tf_ui_message(ui, "Cannot read this directory", true);
-	bool top = strcmp(resolved, parent) == 0;
-	if (!top)
-		tf_browser_add_up(&ui->current_browser, parent);
-	ui->startup_dir = ui->current_browser.path;
-	if (top) {
-		ui->parent_browser.complete = true;
-		ui->active = 1;
-	} else {
-		(void)tf_browser_start(&ui->parent_browser, parent,
-		                       ui->cfg->show_hidden);
-	}
-	restore_browser_state(ui, &ui->current_browser);
-	restore_browser_state(ui, &ui->parent_browser);
-	memset(ui->lists, 0, sizeof ui->lists);
-	ui->seek_parent = !top;
-	ui->seek_first = true;
-}
-
-static void navigate(struct tf_ui *ui, const char *path)
-{
-	char resolved[PATH_MAX];
-	if (!resolve_dir(path, resolved))
+	bool same = ui->browsers[TF_CENTER].path &&
+	            strcmp(ui->browsers[TF_CENTER].path, path) == 0;
+	if (same && !*seek)
 		return;
-	load(ui, resolved);
-	if (strcmp(ui->history[ui->history_index], resolved) == 0)
+	snprintf(ui->seek, sizeof ui->seek, "%s", seek);
+	if (same) {
+		ui->seeking[TF_CENTER] = true;
+		return;
+	}
+	char copy[PATH_MAX];
+	snprintf(copy, sizeof copy, "%s", path);
+	snprintf(ui->folder, sizeof ui->folder, "%s", copy);
+	ui->locked[TF_CENTER] = false;
+	tf_preview_close(&ui->preview);
+	read_list(ui, TF_CENTER, copy);
+}
+
+static void show_entry(struct tf_ui *ui)
+{
+	const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
+	if (!entry) {
+		tf_preview_close(&ui->preview);
+		return;
+	}
+	if (is_shown(ui, TF_CENTER, entry))
+		return;
+	memset(&ui->view, 0, sizeof ui->view);
+	tf_preview_show(&ui->preview, ui->folder, entry->name);
+	tf_preview_step(&ui->preview);
+}
+
+/* Choose the rows that waited for a list to load, then show the entry. */
+static void catch_up(struct tf_ui *ui)
+{
+	struct tf_browser *left = &ui->browsers[TF_LEFT];
+	struct tf_browser *center = &ui->browsers[TF_CENTER];
+	if (ui->seeking[TF_LEFT] && left->complete) {
+		ui->seeking[TF_LEFT] = false;
+		if (strcmp(ui->folder, left->path) == 0) {
+			ui->lists[TF_LEFT].current = 0;
+		} else {
+			/* The folder shown always has a row, hidden or not. */
+			const char *name = base_name(ui->folder);
+			(void)tf_browser_include(left, name);
+			choose(ui, TF_LEFT, name);
+		}
+	}
+	if (ui->seeking[TF_CENTER] && center->complete) {
+		ui->seeking[TF_CENTER] = false;
+		if (tf_browser_include(center, ui->seek) &&
+		    tf_browser_index(center, ui->seek) == SIZE_MAX)
+			tf_browser_set_filter(center, "");
+		choose(ui, TF_CENTER, ui->seek);
+		if (ui->locked[TF_CENTER] &&
+		    tf_browser_index(center, ui->seek) == SIZE_MAX)
+			ui->locked[TF_CENTER] = false;
+	}
+	if (!ui->seeking[TF_CENTER] &&
+	    (!ui->locked[TF_CENTER] || !*ui->preview.path))
+		show_entry(ui);
+}
+
+/* Show what is chosen, unless a lock holds it. A locked file holds its
+ * folder too. Only the column in use changes the one beside it. */
+static void follow(struct tf_ui *ui)
+{
+	char path[PATH_MAX];
+	if (ui->active == TF_LEFT && !ui->locked[TF_LEFT] &&
+	    !ui->locked[TF_CENTER] && !ui->seeking[TF_LEFT] &&
+	    folder_of(ui, chosen(ui, TF_LEFT), path))
+		show_folder(ui, path, "");
+	catch_up(ui);
+}
+
+/* In a column that is not in use, the choice stands on what is shown: a lock
+ * lets it wander only while the pointer or the keys are there. */
+static void settle(struct tf_ui *ui)
+{
+	const struct tf_browser *left = &ui->browsers[TF_LEFT];
+	size_t row;
+	if (ui->active != TF_LEFT && !ui->seeking[TF_LEFT] && left->path) {
+		if (strcmp(ui->folder, left->path) == 0)
+			ui->lists[TF_LEFT].current = 0;
+		else if ((row = tf_browser_index(left,
+		                                 base_name(ui->folder))) != SIZE_MAX)
+			ui->lists[TF_LEFT].current = row;
+	}
+	if (ui->active != TF_CENTER && !ui->seeking[TF_CENTER] &&
+	    *ui->preview.path &&
+	    (row = tf_browser_index(&ui->browsers[TF_CENTER],
+	                            ui->preview.name)) != SIZE_MAX)
+		ui->lists[TF_CENTER].current = row;
+}
+
+/* Make `path` the current folder: on the left among its siblings, with its
+ * contents in the center. */
+static void go(struct tf_ui *ui, const char *path, const char *seek)
+{
+	char folder[PATH_MAX], base[PATH_MAX];
+	snprintf(folder, sizeof folder, "%s", path);
+	parent_of(folder, base);
+	struct tf_browser *left = &ui->browsers[TF_LEFT];
+	if (!left->path || strcmp(left->path, base) != 0)
+		read_list(ui, TF_LEFT, base);
+	else
+		tf_browser_set_filter(left, "");
+	ui->seeking[TF_LEFT] = true;
+	ui->locked[TF_CENTER] = false;
+	show_folder(ui, folder, seek);
+	catch_up(ui);
+}
+
+static void navigate(struct tf_ui *ui, const char *path, const char *seek)
+{
+	char folder[PATH_MAX];
+	snprintf(folder, sizeof folder, "%s", path);
+	/* Going back returns to the folder that was on show. When that is this
+	 * one already, only looked at so far, the one before it stands. */
+	const char *from = *ui->folder ? ui->folder : folder;
+	if (strcmp(ui->folder, folder) != 0)
+		snprintf(ui->history[ui->history_index],
+		         sizeof ui->history[0], "%s", from);
+	go(ui, folder, seek);
+	if (strcmp(ui->history[ui->history_index], folder) == 0)
 		return;
 	size_t max = sizeof ui->history / sizeof ui->history[0];
 	ui->history_count = ui->history_index + 1;
@@ -143,94 +288,81 @@ static void navigate(struct tf_ui *ui, const char *path)
 		ui->history_count--;
 	}
 	snprintf(ui->history[ui->history_count], sizeof ui->history[0],
-	         "%s", resolved);
+	         "%s", folder);
 	ui->history_index = ui->history_count++;
 }
 
 static void history_back(struct tf_ui *ui)
 {
 	if (ui->history_index == 0) {
-		tf_ui_message(ui, "No earlier directory", false);
+		tf_ui_message(ui, "No earlier folder", false);
 		return;
 	}
-	load(ui, ui->history[--ui->history_index]);
+	go(ui, ui->history[--ui->history_index], "");
 }
 
-/* ---- The panes ------------------------------------------------------ */
-
-static struct tf_browser *browser_of(struct tf_ui *ui, int pane)
+/* Go to a folder, or to a file in its folder, by its real place. */
+static bool open_path(struct tf_ui *ui, const char *path)
 {
-	return pane == 0 ? &ui->parent_browser : &ui->current_browser;
+	char real[PATH_MAX], dir[PATH_MAX];
+	struct stat st;
+	if (!realpath(path, real) || stat(real, &st) != 0) {
+		int error = errno;
+		char text[PATH_MAX + 64];
+		snprintf(text, sizeof text, "%s: %s", path, strerror(error));
+		tf_ui_message(ui, text, true);
+		return false;
+	}
+	if (S_ISDIR(st.st_mode)) {
+		navigate(ui, real, "");
+	} else {
+		parent_of(real, dir);
+		navigate(ui, dir, base_name(real));
+		ui->active = TF_CENTER;
+	}
+	return true;
 }
 
-static size_t count_of(struct tf_ui *ui, int pane)
+static void go_up(struct tf_ui *ui)
 {
-	return browser_of(ui, pane)->visible_count;
-}
-
-/* The first entry, or ".." when the folder holds nothing else. */
-static size_t first_row(const struct tf_browser *browser)
-{
-	size_t up = tf_browser_up_rows(browser);
-	return browser->visible_count > up ? up : 0;
-}
-
-static const struct tf_browser_entry *current_entry(struct tf_ui *ui, int pane)
-{
-	return tf_browser_get(browser_of(ui, pane), ui->lists[pane].current);
-}
-
-static size_t pane_count(void *ctx)
-{
-	return ((struct tf_pane *)ctx)->browser->visible_count;
-}
-
-static void pane_row(void *ctx, size_t index, tam_tui_row_t *out)
-{
-	struct tf_pane *pane = ctx;
-	const struct tf_browser_entry *entry =
-		tf_browser_get(pane->browser, index);
-	if (!entry)
+	char parent[PATH_MAX], from[PATH_MAX];
+	if (is_top(ui->folder))
 		return;
-	const char *suffix = entry->kind == TF_ENTRY_DIRECTORY ? "/" :
-	                     entry->kind == TF_ENTRY_SYMLINK ? "@" : "";
-	/* A leading "/" says that there is no folder above this list. */
-	const char *top = strcmp(pane->browser->path, "/") == 0 ? "/" : "";
-	snprintf(pane->cell, sizeof pane->cell, "%s%s%s", top, entry->name,
-	         suffix);
-	out->cells[0] = pane->cell;
+	snprintf(from, sizeof from, "%s", ui->folder);
+	parent_of(from, parent);
+	navigate(ui, parent, base_name(from));
+}
+
+static void refresh(struct tf_ui *ui)
+{
+	const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
+	bool locked = ui->locked[TF_CENTER];
+	char folder[PATH_MAX], base[PATH_MAX], name[NAME_MAX + 1];
+	snprintf(name, sizeof name, "%s", locked ? ui->preview.name :
+	         entry ? entry->name : "");
+	snprintf(folder, sizeof folder, "%s", ui->folder);
+	parent_of(folder, base);
+	read_list(ui, TF_LEFT, base);
+	tf_preview_close(&ui->preview);
+	snprintf(ui->seek, sizeof ui->seek, "%s", name);
+	read_list(ui, TF_CENTER, folder);
+	ui->locked[TF_CENTER] = locked;
+	catch_up(ui);
 }
 
 bool tf_ui_loading(const struct tf_ui *ui)
 {
-	return !ui->parent_browser.complete || !ui->current_browser.complete;
+	return !ui->browsers[TF_LEFT].complete ||
+	       !ui->browsers[TF_CENTER].complete || ui->preview.loading;
 }
 
 void tf_ui_step(struct tf_ui *ui)
 {
-	if (!ui->parent_browser.complete)
-		(void)tf_browser_step(&ui->parent_browser, 64);
-	if (!ui->current_browser.complete)
-		(void)tf_browser_step(&ui->current_browser, 64);
-	if (ui->seek_first && ui->current_browser.complete) {
-		ui->seek_first = false;
-		ui->lists[1].current = first_row(&ui->current_browser);
-	}
-	if (!ui->seek_parent || !ui->parent_browser.complete ||
-	    !ui->current_browser.path)
-		return;
-	ui->seek_parent = false;
-	const char *slash = strrchr(ui->current_browser.path, '/');
-	if (!slash)
-		return;
-	for (size_t i = 0; i < ui->parent_browser.visible_count; i++) {
-		const struct tf_browser_entry *entry =
-			tf_browser_get(&ui->parent_browser, i);
-		if (strcmp(entry->name, slash + 1) == 0) {
-			ui->lists[0].current = i;
-			return;
-		}
-	}
+	for (int i = 0; i < 2; i++)
+		if (!ui->browsers[i].complete)
+			(void)tf_browser_step(&ui->browsers[i], 256);
+	tf_preview_step(&ui->preview);
+	catch_up(ui);
 }
 
 /* ---- Drawing -------------------------------------------------------- */
@@ -241,79 +373,123 @@ void tf_ui_message(struct tf_ui *ui, const char *text, bool error)
 	ui->error = error;
 }
 
-static void draw_list(struct tf_ui *ui, int pane, tam_tui_rect_t area)
+static size_t pane_count(void *ctx)
 {
+	const struct tf_pane *pane = ctx;
+	return pane->ui->browsers[pane->column].visible_count;
+}
+
+static void pane_row(void *ctx, size_t index, tam_tui_row_t *out)
+{
+	struct tf_pane *pane = ctx;
+	const struct tf_ui *ui = pane->ui;
+	const struct tf_browser *browser = &ui->browsers[pane->column];
+	const struct tf_browser_entry *entry = tf_browser_get(browser, index);
+	if (!entry)
+		return;
+	const char *sign = entry->up ? "" :
+	                   entry->kind == TF_ENTRY_DIRECTORY ? "/" :
+	                   entry->kind == TF_ENTRY_SYMLINK ? "@" : "";
+	/* A leading "/" says that there is no folder above this list. */
+	const char *top = !entry->up && is_top(browser->path) ? "/" : "";
+	snprintf(pane->cell, sizeof pane->cell, "%s%s%s", top, entry->name,
+	         sign);
+	out->cells[0] = pane->cell;
+	if (is_shown(ui, pane->column, entry)) {
+		out->role = TAM_TUI_ROLE_ACCENT;
+		out->marked = ui->locked[pane->column];
+	}
+}
+
+static void draw_list(struct tf_ui *ui, int column, tam_tui_rect_t area)
+{
+	const struct tf_browser *browser = &ui->browsers[column];
 	if (area.cols <= 0 || area.rows <= 0)
 		return;
-	struct tf_browser *browser = browser_of(ui, pane);
-	size_t up = tf_browser_up_rows(browser);
-	if (browser->failed && browser->visible_count == up) {
-		tam_tui_put(ui->tui, area, (int)up, 1, browser->error,
-		            TAM_TUI_NUL, TAM_TUI_ROLE_ERROR);
-		if (!up)
-			return;
-		area.rows = 1;
+	if (column == TF_CENTER && browser->complete && browser->count == 0) {
+		tam_tui_put(ui->tui, area, 0, 2, browser->failed ?
+		            browser->error : browser->skipped_hidden ?
+		            "Only hidden files" : "Empty folder", TAM_TUI_NUL,
+		            browser->failed ? TAM_TUI_ROLE_ERROR :
+		            TAM_TUI_ROLE_DIM);
+		return;
 	}
-	ui->panes[pane].browser = browser;
+	/* The way up stays in view however long the list is. */
+	ui->lists[column].fixed = tf_browser_up_rows(browser);
+	ui->panes[column].ui = ui;
+	ui->panes[column].column = column;
 	const tam_tui_list_model_t model = {
-		pane_count, pane_row, &ui->panes[pane], NULL, 0
+		pane_count, pane_row, &ui->panes[column], NULL, 0
 	};
-	tam_tui_list_draw(ui->tui, area, &ui->lists[pane], &model,
-	                  ui->active == pane);
+	tam_tui_list_draw(ui->tui, area, &ui->lists[column], &model,
+	                  ui->active == column);
 }
 
-static void describe(const struct tf_browser_entry *entry, char *out,
-                     size_t cap)
+static size_t text_count(void *ctx)
 {
-	static const char *const units[] = { "KiB", "MiB", "GiB", "TiB" };
-	char size[32];
-	double value = (double)entry->size;
-	if (entry->size < 1024) {
-		snprintf(size, sizeof size, "%lld bytes",
-		         (long long)entry->size);
-	} else {
-		int unit = -1;
-		do {
-			value /= 1024;
-			unit++;
-		} while (value >= 1024 && unit < 3);
-		snprintf(size, sizeof size, "%.1f %s", value, units[unit]);
-	}
-
-	char when[32] = "";
-	time_t now = time(NULL);
-	struct tm then_tm, now_tm;
-	if (localtime_r(&entry->mtime, &then_tm) &&
-	    localtime_r(&now, &now_tm)) {
-		bool same_day = then_tm.tm_year == now_tm.tm_year &&
-		                then_tm.tm_yday == now_tm.tm_yday;
-		double age = difftime(now, entry->mtime);
-		if (same_day)
-			snprintf(when, sizeof when, "today");
-		else
-			(void)strftime(when, sizeof when,
-			               age >= 0 && age < 6 * 86400 ?
-			               "%A" : "%Y-%m-%d", &then_tm);
-	}
-	snprintf(out, cap, "%s, changed %s", size, when);
+	return tf_preview_count(ctx);
 }
 
+static void text_line(void *ctx, size_t index, tam_tui_line_t *out)
+{
+	out->text = tf_preview_line(ctx, index, &out->len);
+}
+
+/* Text over as many rows as it needs. Returns the next free row. */
+static int put_wrapped(struct tf_ui *ui, tam_tui_rect_t area, int row,
+                       const char *text, int role)
+{
+	size_t len = strlen(text);
+	/* No character takes more columns than bytes. */
+	size_t part = area.cols > 5 ? (size_t)area.cols - 1 : 4;
+	while (len > 0 && row < area.rows) {
+		size_t n = len < part ? len : part;
+		while (n < len && n > 1 && ((unsigned char)text[n] & 0xC0) == 0x80)
+			n--;
+		tam_tui_put(ui->tui, area, row++, 1, text, n, role);
+		text += n;
+		len -= n;
+	}
+	return row;
+}
+
+/* The details stay at the top; the text scrolls below them. */
 static void draw_preview(struct tf_ui *ui, tam_tui_rect_t area)
 {
-	const struct tf_browser_entry *entry = current_entry(ui, 1);
-	if (!entry || area.cols <= 0)
+	struct tf_preview *p = &ui->preview;
+	if (area.cols <= 0 || area.rows <= 0 || !*p->path)
 		return;
-	tam_tui_put(ui->tui, area, 0, 1, entry->name, TAM_TUI_NUL,
-	            TAM_TUI_ROLE_TITLE);
-	char line[96];
-	describe(entry, line, sizeof line);
-	tam_tui_put(ui->tui, area, 1, 1, line, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
+	bool active = ui->active == TF_RIGHT;
+	int row = 0;
+	tam_tui_rect_t line = { area.row, area.col, 1, area.cols };
+	if (active)
+		tam_tui_fill(ui->tui, line, TAM_TUI_ROLE_CURRENT);
+	tam_tui_put(ui->tui, area, row++, 1, p->name, TAM_TUI_NUL,
+	            active ? TAM_TUI_ROLE_CURRENT : TAM_TUI_ROLE_TITLE);
+	if (*p->about)
+		tam_tui_put(ui->tui, area, row++, 1, p->about, TAM_TUI_NUL,
+		            TAM_TUI_ROLE_DIM);
+	if (*p->access)
+		tam_tui_put(ui->tui, area, row++, 1, p->access, TAM_TUI_NUL,
+		            TAM_TUI_ROLE_DIM);
+	row++;
+	if (*p->note) {
+		row = put_wrapped(ui, area, row, p->note, p->error ?
+		                  TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_TEXT);
+		row = put_wrapped(ui, area, row, p->place,
+		                  TAM_TUI_ROLE_TEXT) + 1;
+	}
+	/* Drawn even without text, so that the pointer can be over it. */
+	const tam_tui_rect_t text = { area.row + row, area.col + 1,
+	                              area.rows - row, area.cols - 1 };
+	const tam_tui_view_model_t model = { text_count, text_line, p };
+	tam_tui_view_draw(ui->tui, text, &ui->view, &model);
 }
 
-static void draw_panes(struct tf_ui *ui)
+static void draw_columns(struct tf_ui *ui)
 {
 	const int *ratios = ui->cfg->ratios;
-	/* The preview closes first, then the parent. */
+	/* The right column closes first, then the left. */
 	const tam_tui_pane_t sizes[3] = {
 		{ 12, ratios[0], 2 },
 		{ 20, ratios[1], 3 },
@@ -337,27 +513,46 @@ static void draw_panes(struct tf_ui *ui)
 			first = false;
 		}
 	}
-	if (area[0].cols <= 0)
-		ui->active = 1;
-	if (has_parent(ui))
-		draw_list(ui, 0, area[0]);
-	draw_list(ui, 1, area[1]);
-	draw_preview(ui, area[2]);
+	for (int i = 0; i < 3; i++)
+		ui->open[i] = area[i].cols > 0;
+	if (!ui->open[ui->active])
+		ui->active = TF_CENTER;
+	draw_list(ui, TF_LEFT, area[TF_LEFT]);
+	draw_list(ui, TF_CENTER, area[TF_CENTER]);
+	draw_preview(ui, area[TF_RIGHT]);
+}
+
+static void describe_state(const struct tf_ui *ui, char *out, size_t cap)
+{
+	size_t len = 0;
+	int n;
+	if (ui->active == TF_RIGHT) {
+		size_t count = tf_preview_count(&ui->preview);
+		n = snprintf(out, cap, "line %zu of %zu",
+		             count ? ui->view.top + 1 : 0, count);
+	} else {
+		const struct tf_browser *browser = &ui->browsers[ui->active];
+		/* The row for the folder itself is not one of the entries. */
+		size_t up = tf_browser_up_rows(browser);
+		size_t count = browser->visible_count - up;
+		n = snprintf(out, cap, "%zu/%zu   sort: %s",
+		             count ? ui->lists[ui->active].current + 1 - up : 0,
+		             count, tf_browser_sort_name(browser->sort_mode));
+		if (n > 0 && *browser->filter && (size_t)n < cap) {
+			len = (size_t)n;
+			n = snprintf(out + len, cap - len, "   find: %s",
+			             browser->filter);
+		}
+	}
+	if (n < 0 || (len += (size_t)n) >= cap)
+		return;
+	const char *lock = ui->locked[TF_CENTER] ? "   file locked" :
+	                   ui->locked[TF_LEFT] ? "   folder locked" : "";
+	snprintf(out + len, cap - len, "%s", lock);
 }
 
 static void draw_status(struct tf_ui *ui)
 {
-	struct tf_browser *browser = browser_of(ui, ui->active);
-	char state[256];
-	/* ".." is not one of the entries counted: on it, the row is 0. */
-	size_t up = tf_browser_up_rows(browser);
-	size_t count = browser->visible_count - up;
-	int n = snprintf(state, sizeof state, "%zu/%zu   sort: %s",
-	                 count ? ui->lists[ui->active].current + 1 - up : 0, count,
-	                 tf_browser_sort_name(browser->sort_mode));
-	if (*browser->filter && n > 0 && (size_t)n < sizeof state)
-		snprintf(state + n, sizeof state - (size_t)n, "   find: %s",
-		         browser->filter);
 	if (ui->error) {
 		const tam_tui_status_t status = {
 			.left = ui->message, .left_role = TAM_TUI_ROLE_ERROR
@@ -372,6 +567,8 @@ static void draw_status(struct tf_ui *ui)
 			                      SIZE_MAX);
 		return;
 	}
+	char state[256];
+	describe_state(ui, state, sizeof state);
 	const tam_tui_status_t status = {
 		.left = *ui->message ? ui->message : state,
 		.hints = tam_tui_hints(ui->tui),
@@ -380,16 +577,23 @@ static void draw_status(struct tf_ui *ui)
 	tam_tui_status(ui->tui, &status);
 }
 
+static void name_menu(struct tf_ui *ui)
+{
+	const struct tf_browser_entry *entry = chosen(ui,
+		ui->active == TF_LEFT ? TF_LEFT : TF_CENTER);
+	tam_tui_menu_title(ui->tui, entry ? entry->name : NULL);
+}
+
 int tf_ui_draw(struct tf_ui *ui)
 {
-	const struct tf_browser_entry *entry = current_entry(ui, ui->active);
-	tam_tui_menu_title(ui->tui, entry ? entry->name : NULL);
+	name_menu(ui);
 	tam_tui_frame_begin(ui->tui);
-	(void)tam_tui_title(ui->tui, "tam-file", ui->startup_dir);
-	draw_panes(ui);
+	(void)tam_tui_title(ui->tui, "tam-file", ui->folder);
+	draw_columns(ui);
 	if (ui->prompt == TF_PROMPT_FIND) {
-		size_t up = tf_browser_up_rows(browser_of(ui, ui->active));
-		size_t count = count_of(ui, ui->active) - up;
+		const struct tf_browser *browser = &ui->browsers[ui->active];
+		size_t up = tf_browser_up_rows(browser);
+		size_t count = browser->visible_count - up;
 		char note[64];
 		if (count)
 			snprintf(note, sizeof note, "%zu of %zu",
@@ -434,77 +638,131 @@ void tf_ui_init(struct tf_ui *ui, tam_tui_t *tui,
 	ui->tui = tui;
 	ui->actions = actions;
 	ui->running = true;
-	ui->active = 1;
-	char resolved[PATH_MAX];
-	if (!resolve_dir(startup_dir, resolved))
-		snprintf(resolved, sizeof resolved, "%s", startup_dir);
-	snprintf(ui->history[0], sizeof ui->history[0], "%s", resolved);
+	ui->active = TF_CENTER;
 	ui->history_count = 1;
 	apply_theme(ui);
 	tam_tui_use(tui, actions, TF_VIEW);
-	load(ui, resolved);
+	(void)tam_tui_hover(tui, true);
+	if (!open_path(ui, startup_dir)) {
+		/* Start somewhere, and keep the reason on the screen. */
+		char cwd[PATH_MAX];
+		navigate(ui, getcwd(cwd, sizeof cwd) && *cwd == '/' ? cwd : "/",
+		         "");
+	}
 }
 
 void tf_ui_close(struct tf_ui *ui)
 {
-	tf_browser_cancel(&ui->parent_browser);
-	tf_browser_cancel(&ui->current_browser);
+	tf_browser_cancel(&ui->browsers[TF_LEFT]);
+	tf_browser_cancel(&ui->browsers[TF_CENTER]);
+	tf_preview_close(&ui->preview);
 }
 
 /* ---- Actions -------------------------------------------------------- */
 
-static void refresh(struct tf_ui *ui)
+/* A folder on the left. A click locks it, or unlocks the locked one; Enter
+ * moves on to its contents. Either one on ".." goes up. */
+static void open_left(struct tf_ui *ui, bool click)
 {
+	const struct tf_browser_entry *entry = chosen(ui, TF_LEFT);
 	char path[PATH_MAX];
-	if (!ui->current_browser.path)
+	if (!folder_of(ui, entry, path))
 		return;
-	snprintf(path, sizeof path, "%s", ui->current_browser.path);
-	load(ui, path);
+	if (entry->up && !is_top(path)) {
+		/* Stand on the folder left behind, unless the pointer had
+		 * already brought up the one above. */
+		char from[PATH_MAX];
+		snprintf(from, sizeof from, "%s", ui->folder);
+		navigate(ui, path, strcmp(from, path) != 0 ?
+		         base_name(from) : "");
+		return;
+	}
+	bool shown = strcmp(path, ui->folder) == 0;
+	if (click && shown && ui->locked[TF_LEFT]) {
+		ui->locked[TF_LEFT] = false;
+		return;
+	}
+	if (click)
+		ui->locked[TF_LEFT] = true;
+	else
+		ui->active = TF_CENTER;
+	show_folder(ui, path, "");
+	catch_up(ui);
 }
 
-static void go_up(struct tf_ui *ui)
+/* An entry in the center. Folders open and links are followed; a click
+ * locks a file, or unlocks the locked one. */
+static void open_center(struct tf_ui *ui, bool click, bool say)
 {
-	char parent[PATH_MAX];
-	if (!ui->current_browser.path)
-		return;
-	parent_of(ui->current_browser.path, parent);
-	navigate(ui, parent);
-}
-
-/* Enter a directory; with `say`, explain what cannot be opened. */
-static void open_entry(struct tf_ui *ui, bool say)
-{
-	const struct tf_browser_entry *entry = current_entry(ui, ui->active);
-	if (!entry) {
+	const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
+	char path[PATH_MAX];
+	if (!entry || !join(path, ui->folder, entry->name)) {
 		if (say)
 			tf_ui_message(ui, "No entry selected", false);
 		return;
 	}
-	if (tf_browser_is_up(entry)) {
-		go_up(ui);
-		return;
+	if (entry->kind == TF_ENTRY_DIRECTORY) {
+		navigate(ui, path, "");
+	} else if (entry->kind == TF_ENTRY_SYMLINK) {
+		(void)open_path(ui, path);
+	} else if (click) {
+		bool shown = is_shown(ui, TF_CENTER, entry);
+		ui->locked[TF_CENTER] = !(shown && ui->locked[TF_CENTER]);
+		show_entry(ui);
+	} else if (say) {
+		tf_ui_message(ui, "Opening files is not available yet", false);
 	}
-	if (entry->kind != TF_ENTRY_DIRECTORY) {
-		if (say)
-			tf_ui_message(ui, "Opening files is not available yet",
-			              false);
+}
+
+static void open_entry(struct tf_ui *ui, bool click, bool say)
+{
+	if (ui->active == TF_LEFT)
+		open_left(ui, click);
+	else
+		open_center(ui, click, say);
+}
+
+/* A click on a row that was not the chosen one, as in a terminal that does
+ * not report the pointer: a folder or link is only chosen. */
+static void click_row(struct tf_ui *ui)
+{
+	const struct tf_browser_entry *entry = chosen(ui, ui->active);
+	if (!entry)
 		return;
-	}
-	char path[PATH_MAX];
-	if (join(path, browser_of(ui, ui->active)->path, entry->name))
-		navigate(ui, path);
+	if (ui->active == TF_CENTER && (entry->kind == TF_ENTRY_DIRECTORY ||
+	                                entry->kind == TF_ENTRY_SYMLINK))
+		follow(ui);
+	else
+		open_entry(ui, true, false);
+}
+
+static void move_column(struct tf_ui *ui, int step, bool round)
+{
+	int to = ui->active;
+	do {
+		to += step;
+		if (round)
+			to = (to + 3) % 3;
+		if (to < 0 || to > 2)
+			return;
+	} while (!ui->open[to]);
+	ui->active = to;
 }
 
 static void start_prompt(struct tf_ui *ui, enum tf_prompt prompt)
 {
 	tam_tui_prompt_options_t options = { .label = "Path", .submit = "Open" };
 	if (prompt == TF_PROMPT_FIND) {
-		struct tf_browser *browser = browser_of(ui, ui->active);
-		snprintf(ui->filter_before, sizeof ui->filter_before,
-		         "%s", browser->filter);
+		if (ui->active == TF_RIGHT)
+			ui->active = TF_CENTER;
+		const struct tf_browser_entry *entry = chosen(ui, ui->active);
+		snprintf(ui->find_before, sizeof ui->find_before, "%s",
+		         ui->browsers[ui->active].filter);
+		snprintf(ui->chosen_before, sizeof ui->chosen_before, "%s",
+		         entry && !entry->up ? entry->name : "");
 		options.label = "Find";
 		options.submit = "Keep";
-		options.initial = ui->filter_before;
+		options.initial = ui->find_before;
 	}
 	if (tam_tui_prompt(ui->tui, &options) == 0)
 		ui->prompt = prompt;
@@ -513,22 +771,63 @@ static void start_prompt(struct tf_ui *ui, enum tf_prompt prompt)
 /* The next or previous row of a narrowed list, going round. */
 static void find_step(struct tf_ui *ui, int direction)
 {
-	struct tf_browser *browser = browser_of(ui, ui->active);
+	int column = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
+	const struct tf_browser *browser = &ui->browsers[column];
 	size_t count = browser->visible_count;
 	if (!*browser->filter || !count) {
 		tf_ui_message(ui, "Nothing to find; press / first", false);
 		return;
 	}
-	tam_tui_list_t *list = &ui->lists[ui->active];
+	tam_tui_list_t *list = &ui->lists[column];
 	list->current = (list->current + count + (size_t)direction) % count;
+	follow(ui);
 }
 
-static void act(struct tf_ui *ui, const char *id)
+static void change_sort(struct tf_ui *ui)
 {
-	tam_tui_list_t *list = &ui->lists[ui->active];
+	int column = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
+	struct tf_browser *browser = &ui->browsers[column];
+	const struct tf_browser_entry *entry = chosen(ui, column);
+	char name[NAME_MAX + 1] = "";
+	bool up = entry && entry->up;
+	if (entry && !up)
+		snprintf(name, sizeof name, "%s", entry->name);
+	tf_browser_set_sort(browser, (enum tf_sort_mode)
+	                    ((browser->sort_mode + 1) % TF_SORT_COUNT));
+	save_state(ui, column);
+	if (!up)
+		choose(ui, column, name);
+	follow(ui);
+}
+
+/* Escape with nothing in front: the file's lock goes first, then the
+ * folder's. */
+static void unlock(struct tf_ui *ui)
+{
+	if (ui->locked[TF_CENTER])
+		ui->locked[TF_CENTER] = false;
+	else
+		ui->locked[TF_LEFT] = false;
+	follow(ui);
+}
+
+static bool move(struct tf_ui *ui, const char *id)
+{
+	if (ui->active == TF_RIGHT)
+		return tam_tui_view_action(&ui->view,
+		                           tf_preview_count(&ui->preview), id);
+	if (!tam_tui_list_action(&ui->lists[ui->active],
+	                         ui->browsers[ui->active].visible_count, id))
+		return false;
+	follow(ui);
+	return true;
+}
+
+static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
+{
+	const char *id = ev->action;
+	bool error = ui->error;
 	tf_ui_message(ui, "", false);
-	if (tam_tui_list_action(list, count_of(ui, ui->active), id))
-		return;
 	if (strcmp(id, "guidance") == 0) {
 		(void)tam_tui_help(ui->tui);
 	} else if (strcmp(id, "execute") == 0) {
@@ -536,18 +835,20 @@ static void act(struct tf_ui *ui, const char *id)
 	} else if (strcmp(id, "quit") == 0) {
 		ui->running = false;
 	} else if (strcmp(id, "open") == 0) {
-		open_entry(ui, true);
+		/* A click on a row has a target; the menu's Open has none. */
+		open_entry(ui, ev->clicked && ev->target, true);
 	} else if (strcmp(id, "enter") == 0) {
-		open_entry(ui, false);
+		open_entry(ui, false, false);
 	} else if (strcmp(id, "parent") == 0) {
 		go_up(ui);
 	} else if (strcmp(id, "left") == 0) {
-		ui->active = has_parent(ui) ? 0 : 1;
+		move_column(ui, -1, false);
 	} else if (strcmp(id, "right") == 0) {
-		ui->active = 1;
-	} else if (strcmp(id, "next-pane") == 0 ||
-	           strcmp(id, "previous-pane") == 0) {
-		ui->active = has_parent(ui) ? !ui->active : 1;
+		move_column(ui, 1, false);
+	} else if (strcmp(id, "next-pane") == 0) {
+		move_column(ui, 1, true);
+	} else if (strcmp(id, "previous-pane") == 0) {
+		move_column(ui, -1, true);
 	} else if (strcmp(id, "find") == 0) {
 		start_prompt(ui, TF_PROMPT_FIND);
 	} else if (strcmp(id, "find-next") == 0) {
@@ -558,73 +859,95 @@ static void act(struct tf_ui *ui, const char *id)
 		start_prompt(ui, TF_PROMPT_PATH);
 	} else if (strcmp(id, "home") == 0) {
 		const char *home = getenv("HOME");
-		navigate(ui, home && *home ? home : "/");
+		(void)open_path(ui, home && *home ? home : "/");
 	} else if (strcmp(id, "back") == 0) {
 		history_back(ui);
 	} else if (strcmp(id, "sort") == 0) {
-		struct tf_browser *browser = browser_of(ui, ui->active);
-		tf_browser_set_sort(browser, (enum tf_sort_mode)
-		                    ((browser->sort_mode + 1) % TF_SORT_COUNT));
-		save_browser_state(ui, browser);
-		list->current = first_row(browser);
+		change_sort(ui);
 	} else if (strcmp(id, "update") == 0) {
 		refresh(ui);
-		tf_ui_message(ui, "Directory view refreshed", false);
+		tf_ui_message(ui, "Folder refreshed", false);
 	} else if (strcmp(id, "clear-screen") == 0) {
 		/* A resize, even to the same size, writes every cell again. */
 		tam_tui_rect_t screen = tam_tui_screen(ui->tui);
 		(void)tam_tui_resize(ui->tui, screen.rows, screen.cols);
+	} else if (strcmp(id, "cancel") == 0) {
+		if (!error)
+			unlock(ui);
+	} else {
+		(void)move(ui, id);
 	}
 }
 
-static void set_find(struct tf_ui *ui, const char *text)
+/* The pointer or the wheel reached a column. */
+static int column_of(const struct tf_ui *ui, const void *target)
 {
-	struct tf_browser *browser = browser_of(ui, ui->active);
-	tf_browser_set_filter(browser, text);
-	ui->lists[ui->active].current = first_row(browser);
+	return target == &ui->lists[TF_LEFT] ? TF_LEFT :
+	       target == &ui->lists[TF_CENTER] ? TF_CENTER :
+	       target == &ui->view ? TF_RIGHT : -1;
+}
+
+static void point(struct tf_ui *ui, const tam_tui_event_t *ev)
+{
+	int column = column_of(ui, ev->target);
+	if (column < 0)
+		return;
+	ui->active = column;
+	if (ev->type != TAM_TUI_EVENT_HOVER)
+		tf_ui_message(ui, "", false);
+	/* A right click opened the menu before the row's name was known to it:
+	 * open it again under that name. */
+	if (tam_tui_modal(ui->tui) == TAM_TUI_MODAL_MENU) {
+		name_menu(ui);
+		(void)tam_tui_menu(ui->tui, false);
+		follow(ui);
+	} else if (column == TF_RIGHT) {
+		return;
+	} else if (ev->type == TAM_TUI_EVENT_FOCUS && ev->index != SIZE_MAX) {
+		click_row(ui);
+	} else {
+		follow(ui);
+	}
+}
+
+static void set_find(struct tf_ui *ui, const char *text, const char *name)
+{
+	tf_browser_set_filter(&ui->browsers[ui->active], text);
+	choose(ui, ui->active, name);
+	follow(ui);
 }
 
 void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)
 {
 	switch (ev->type) {
 	case TAM_TUI_EVENT_ACTION:
-		act(ui, ev->action);
+		act(ui, ev);
 		break;
 	case TAM_TUI_EVENT_FOCUS:
 	case TAM_TUI_EVENT_SCROLL:
-		if (ev->target != &ui->lists[0] && ev->target != &ui->lists[1])
-			break;
-		ui->active = ev->target == &ui->lists[1];
-		tf_ui_message(ui, "", false);
-		/* A right click opened the menu before the row's name was
-		 * known to it: open it again under that name. */
-		if (tam_tui_modal(ui->tui) == TAM_TUI_MODAL_MENU) {
-			const struct tf_browser_entry *entry =
-				current_entry(ui, ui->active);
-			tam_tui_menu_title(ui->tui,
-			                   entry ? entry->name : NULL);
-			(void)tam_tui_menu(ui->tui, false);
-		}
+	case TAM_TUI_EVENT_HOVER:
+		point(ui, ev);
 		break;
 	case TAM_TUI_EVENT_CHANGE:
 		if (ui->prompt == TF_PROMPT_FIND)
-			set_find(ui, ev->text);
+			set_find(ui, ev->text, "");
 		break;
 	case TAM_TUI_EVENT_SUBMIT:
 		if (ui->prompt == TF_PROMPT_FIND)
-			save_browser_state(ui, browser_of(ui, ui->active));
+			save_state(ui, ui->active);
 		else if (ui->prompt == TF_PROMPT_PATH && ev->len > 0)
-			navigate(ui, ev->text);
+			(void)open_path(ui, ev->text);
 		ui->prompt = TF_PROMPT_NONE;
 		break;
 	case TAM_TUI_EVENT_CANCEL:
 		if (ui->prompt == TF_PROMPT_FIND) {
-			set_find(ui, ui->filter_before);
-			save_browser_state(ui, browser_of(ui, ui->active));
+			set_find(ui, ui->find_before, ui->chosen_before);
+			save_state(ui, ui->active);
 		}
 		ui->prompt = TF_PROMPT_NONE;
 		break;
 	default:
 		break;
 	}
+	settle(ui);
 }

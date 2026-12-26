@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.3)
+## The browser (0.3.4)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -15,24 +15,23 @@ the menus, the help and `--binds`.
 | `Up` `Down`, `k` `j` | move one row |
 | `PageUp` `PageDown`, `b` `Space` | move one screen |
 | `Home` `End`, `g g` `G` | first and last row |
-| `Enter`, `Ctrl+O` | open the selected directory |
-| `l`, `h` | enter the selected directory, go to the parent |
-| `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change pane |
-| `~`, `-` | home directory, previous directory |
+| `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, move into a folder or follow a link |
+| `l`, `h` | the same as `Enter`; go to the folder above |
+| `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
+| `~`, `-` | home folder, previous folder |
 | `Ctrl+P` | type a path |
 | `Ctrl+F`, `/` | find: the list narrows as you type |
 | `n` `N` | next and previous match |
 | `Ctrl+S` | sort by name, natural, size, mtime, extension |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
 | `Ctrl+G`, `Ctrl+E` | help, commands |
-| `Escape` | close a box, prompt or error. Never quits |
+| `Escape` | close a box, prompt or error; otherwise unlock. Never quits |
 | `q`, `Ctrl+Q` | quit |
 
-The first row of a folder is `..`, which opens the folder above. A
-folder opens with the cursor on its first entry, below `..`. A narrowed
-list leaves `..` out; `h` still goes up. Entries of `/` are listed as
-`/boot/`: there is no folder above them. At `/` the left column is empty,
-and the keys that change pane do nothing.
+On the left the arrows bring up each folder's contents as they move. The
+first row there is `..`, or `/` at the top, where entries are listed as
+`/boot/`. A narrowed list leaves that row out; `h` still goes up. On the
+right the arrows scroll the text.
 
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.
@@ -42,8 +41,23 @@ save and pause. They are unchanged from 0.2.6.
 
 ## Mouse
 
-A click moves to a row, and a click on the current row opens it. A right
-click opens the row's menu; in a prompt it pastes. The wheel scrolls the
+The pointer chooses the row it is over, and the next column shows it:
+
+| Pointer | Over it | A click |
+| --- | --- | --- |
+| Folder on the left | its contents | locks it, or unlocks it |
+| `..` on the left | the folder above | goes up |
+| Folder in the center | its details | moves into it |
+| File in the center | its details and text | locks it, or unlocks it |
+| Link in the center | where it goes | goes there |
+
+While a folder or file is locked (`*`), the choice still follows the
+pointer but the next column does not change. A click on another one locks
+that instead. A locked file also holds its folder. Where a terminal does
+not report the pointer, a first click chooses a folder or link and a second
+one opens it.
+
+A right click opens the row's menu; in a prompt it pastes. The wheel scrolls the
 list under the pointer. The words on the bottom row, menu entries and
 `Close` beside an error take a click. A click outside a box closes it.
 

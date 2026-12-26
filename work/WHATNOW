@@ -3,15 +3,14 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W17
+Updated: 2026-12-26, with W18
 
 
 STATE
 
-  0.3.3 on dev (W17): ".." is the first row of the current folder and
-  opens the folder above; entries of "/" are listed as "/boot/",
-  and at "/" the left column is empty.
-  Installed in ~/.local/bin on bosgame.
+  0.3.4 on dev (W18): Fred's three columns: folders, contents, file. The
+  pointer chooses, a click locks. Needs libtam 0.46.0. arch/compositor.md
+  says how src/ui.c does it. Installed in ~/.local/bin on bosgame.
 
   0.3.0 on dev (W16): the interface is libtam-tui. Needs libtam 0.45.0
   with libtam-tui. Fred began his trial and found ".." (W17).
@@ -54,7 +53,7 @@ STATE
 
 NEXT
 
-  1. Wait for Fred to check 0.3.3 by keyboard and mouse in tam-last and
+  1. Wait for Fred to check 0.3.4 by keyboard and mouse in tam-last and
      tam-balm, and by keyboard on the console.
 
 

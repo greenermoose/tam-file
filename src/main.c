@@ -17,8 +17,8 @@
 #include <tam.h>
 #include <tam_uni.h>
 #include <tam_tty.h>
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 45
-#error "tam-file needs libtam 0.45.0 or later"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 46
+#error "tam-file needs libtam 0.46.0 or later"
 #endif
 #include <unistd.h>
 
@@ -40,9 +40,11 @@ static void usage(FILE *fp)
 		"  --version         print the version\n"
 		"  -h, --help        print this help\n"
 			"\n"
-			"Directory browsing is incremental. Ctrl+S cycles sorting;\n"
-			"Ctrl+F filters entries. Openers and file operations arrive\n"
-			"in later versions.\n");
+			"Folders are on the left, the chosen folder's contents in the\n"
+			"center and the chosen file on the right. The pointer and the\n"
+			"arrow keys choose; a click on a folder on the left or a file in\n"
+			"the center locks it, and another click unlocks it. Opening\n"
+			"files and file operations arrive in later versions.\n");
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,
