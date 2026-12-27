@@ -750,6 +750,24 @@ static void move_column(struct tf_ui *ui, int step, bool round)
 	ui->active = to;
 }
 
+/* The right arrow in the center. The column on the right has text to scroll
+ * for a file only, so a folder, or a link to one, opens instead. */
+static void right_from_center(struct tf_ui *ui)
+{
+	const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
+	char path[PATH_MAX];
+	struct stat st;
+	if (!entry)
+		return;
+	if (entry->kind == TF_ENTRY_DIRECTORY ||
+	    (entry->kind == TF_ENTRY_SYMLINK &&
+	     join(path, ui->folder, entry->name) &&
+	     stat(path, &st) == 0 && S_ISDIR(st.st_mode)))
+		open_center(ui, false, false);
+	else
+		move_column(ui, 1, false);
+}
+
 static void start_prompt(struct tf_ui *ui, enum tf_prompt prompt)
 {
 	tam_tui_prompt_options_t options = { .label = "Path", .submit = "Open" };
@@ -848,7 +866,10 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 		else
 			move_column(ui, -1, false);
 	} else if (strcmp(id, "right") == 0) {
-		move_column(ui, 1, false);
+		if (ui->active == TF_CENTER)
+			right_from_center(ui);
+		else
+			move_column(ui, 1, false);
 	} else if (strcmp(id, "next-pane") == 0) {
 		move_column(ui, 1, true);
 	} else if (strcmp(id, "previous-pane") == 0) {

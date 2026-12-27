@@ -1,4 +1,4 @@
-W18 THREE COLUMNS (0.3.4, 0.3.5)
+W18 THREE COLUMNS (0.3.4 to 0.3.6)
 
 Date: 2026-12-26
 AI harness: Claude Code 2.1.358
@@ -17,6 +17,9 @@ GUIDANCE
   like clicking a folder in the left column."
   Fred, trying 0.3.4: "Make it so left arrow goes up a level if you're in
   the left column." At "/" it has no effect.
+  Fred, trying 0.3.5: "if you are on a folder in the center column,
+  pressing right arrow should open that folder rather than moving
+  selection to right column."
 
 DONE
 
@@ -26,6 +29,8 @@ DONE
     a screen in memory, and the built program in a pseudo-terminal.
   - 0.3.5: the left arrow goes up a level in the left column. h there no
     longer goes up two when ".." is chosen. Both test suites pass.
+  - 0.3.6: the right arrow opens a folder in the center column. Both test
+    suites pass.
 
 CHOSEN WITHOUT ASKING
 
@@ -35,6 +40,8 @@ CHOSEN WITHOUT ASKING
     when the pointer leaves the column.
   - Links to folders are listed in the center only, and followed to
     their real place.
+  - The right arrow opens a link to a folder too, and does nothing in an
+    empty folder. Tab still reaches the right column from a folder.
   - Escape unlocks. The default ratios are 20 30 50, to give text room.
 
 FAILED
@@ -45,4 +52,4 @@ FAILED
 
 HANDOFF
 
-  Fred's trial goes on with 0.3.5.
+  Fred's trial goes on with 0.3.6.

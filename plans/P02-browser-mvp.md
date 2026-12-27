@@ -64,6 +64,10 @@ opening.
   - In the left column the left arrow goes up a level, and does nothing at
     `/`. `h` there does the same.
 
+- **0.3.6:**
+  - In the center the right arrow opens a folder, or a link to one. On a
+    file it goes to the right column, which has text to scroll.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

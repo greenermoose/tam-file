@@ -409,6 +409,35 @@ static void center_keys(void)
 	bytes("~");
 	check(at(""));
 
+	/* The right arrow opens a folder, or a link to one, and stays in the
+	 * center. In an empty folder it does nothing. */
+	bytes("ggjj\033[C");
+	check(at("charlie") && ui.active == CENTER && in(CENTER, "> deep/"));
+	bytes("\033[C");
+	check(at("charlie/deep") && ui.active == CENTER);
+	bytes("hh");
+	check(at("") && strcmp(chosen(CENTER), "charlie") == 0);
+	bytes("k\033[C");
+	check(at("bravo") && ui.active == CENTER && in(CENTER, "Empty folder"));
+	bytes("\033[C");
+	check(at("bravo") && ui.active == CENTER);
+	bytes("hG");
+	while (strcmp(chosen(CENTER), "to-folder") != 0 &&
+	       ui.lists[CENTER].current > 0)
+		bytes("k");
+	bytes("\033[C");
+	check(at("charlie") && ui.active == CENTER);
+	/* On a link to nothing it goes to the right column. */
+	bytes("-G\033[C");
+	check(at("") && ui.active == RIGHT && !ui.error);
+	check(in(RIGHT, "to-nothing"));
+	bytes("\033[D");
+	/* Tab reaches the right column from a folder too. */
+	bytes("gg\t");
+	check(at("") && ui.active == RIGHT && in(RIGHT, "alpha"));
+	bytes("\033[D");
+	check(ui.active == CENTER && strcmp(chosen(CENTER), "alpha") == 0);
+
 	/* A long folder scrolls. */
 	bytes("\rG");
 	check(in(CENTER, "> file39") && !in(CENTER, "file00"));
@@ -506,7 +535,7 @@ static void right_column(void)
 	bytes("\033[D");
 	check(ui.active == CENTER);
 	bytes("\033[C\033[C");
-	check(ui.active == RIGHT);
+	check(ui.active == RIGHT && at("") && in(RIGHT, "notes.md"));
 
 	/* What has no text to show says so. */
 	hover(CENTER, "report.pdf");
