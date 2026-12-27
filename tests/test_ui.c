@@ -287,7 +287,7 @@ static void columns(void)
 {
 	start(NULL);
 	check(column(0, "tam-file") == 1 && column(0, root) > 0);
-	check(shown("g Help  q Quit  Ctrl+E Commands") &&
+	check(shown("g Guide  q Quit  Ctrl+E Commands") &&
 	      shown("v" TAM_FILE_VERSION));
 	/* The folder shown is chosen on the left, below "..". */
 	check(strcmp(chosen(LEFT), strrchr(root, '/') + 1) == 0);
@@ -699,7 +699,7 @@ static void other_clicks(void)
 	check(!ui.locked[CENTER]);
 
 	/* The hints and a prompt's words. */
-	click_on("g Help", LEFT_CLICK);
+	click_on("g Guide", LEFT_CLICK);
 	check(tam_tui_modal(tui) == TAM_TUI_MODAL_HELP);
 	bytes("\033");
 	bytes("/br");

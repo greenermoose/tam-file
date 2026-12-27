@@ -8,6 +8,9 @@ Updated: 2026-12-27, with W20
 
 STATE
 
+  0.3.11 on dev (W22): one footer layout, keys at the left and name and
+  version at the right. Not yet tried by Fred.
+
   0.3.9 on dev (W20): files open through tam-open, and closing them comes
   back to the same row. Needs libtam 0.47.1 and tam-open 0.3.1 (tam-stem
   0.3.26). Installed in ~/.local/bin on bosgame with that tam-open.

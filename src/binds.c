@@ -10,7 +10,7 @@
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 static const tam_tui_action_t builtin[] = {
-	{ "guidance", "Help", { "g", "Ctrl+G" }, TAM_TUI_HINT },
+	{ "guidance", "Guide", { "g", "Ctrl+G" }, TAM_TUI_HINT },
 	{ "quit", "Quit", { "q", "Ctrl+Q" }, TAM_TUI_HINT },
 	{ "execute", "Commands", { "Ctrl+E" }, TAM_TUI_HINT },
 	{ "open", "Open", { "Enter", "Ctrl+O" }, TAM_TUI_MENU },

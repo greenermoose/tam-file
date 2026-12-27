@@ -580,6 +580,7 @@ static void draw_status(struct tf_ui *ui)
 		.left = *ui->message ? ui->message : state,
 		.hints = tam_tui_hints(ui->tui),
 		.version = TAM_FILE_VERSION,
+		.name = "tam-file",
 	};
 	tam_tui_status(ui->tui, &status);
 }
