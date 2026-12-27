@@ -68,6 +68,13 @@ opening.
   - In the center the right arrow opens a folder, or a link to one. On a
     file it goes to the right column, which has text to scroll.
 
+- **0.3.7** (Fred, 2026-12-27):
+  - Plain `g` opens the help and closes it. In a prompt or menu, where `g`
+    is text, `Ctrl+G` does, and closing it goes back to the prompt.
+  - The bottom row shows `g Help` and `q Quit`. `g g` is gone; `Home` goes
+    to the first row.
+  - Needs `libtam` 0.47.0.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

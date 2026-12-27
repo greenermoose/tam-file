@@ -40,7 +40,9 @@ int main(void)
 	assert(strstr(s, "Browser\tEnter\topen\t"));
 	assert(strstr(s, "Browser\tCtrl+O\topen\t"));
 	assert(strstr(s, "Browser\t/\tfind\t"));
+	assert(strstr(s, "Browser\tg\tguidance\t"));
 	assert(strstr(s, "Browser\tCtrl+G\tguidance\t"));
+	assert(!strstr(s, "g g"));
 	assert(strstr(s, "Browser\tCtrl+E\texecute\t"));
 	free(s);
 
@@ -60,6 +62,10 @@ int main(void)
 	s = binds("[bindings]\nsort=q\n");
 	assert(strstr(s, "\tq\tsort\t"));
 	assert(!strstr(s, "\tq\tquit\t"));
+	free(s);
+	s = binds("[bindings]\nguidance=Ctrl+T\n");
+	assert(strstr(s, "\tCtrl+T\tguidance\t"));
+	assert(strstr(s, "\tg\tguidance\t"));
 	free(s);
 	puts("test_binds: ok");
 	return 0;

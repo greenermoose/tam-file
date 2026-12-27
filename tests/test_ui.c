@@ -284,7 +284,7 @@ static void columns(void)
 {
 	start(NULL);
 	check(column(0, "tam-file") == 1 && column(0, root) > 0);
-	check(shown("Ctrl+G Help") && shown("Ctrl+E Commands") &&
+	check(shown("g Help  q Quit  Ctrl+E Commands") &&
 	      shown("v" TAM_FILE_VERSION));
 	/* The folder shown is chosen on the left, below "..". */
 	check(strcmp(chosen(LEFT), strrchr(root, '/') + 1) == 0);
@@ -330,7 +330,7 @@ static void left_keys(void)
 	bytes("j");
 	check(at("charlie") && in(CENTER, "> deep/") && ui.active == LEFT);
 	/* On ".." it shows the folder above, and Enter goes there. */
-	bytes("gg");
+	bytes("\033[H");
 	check(at("") && in(CENTER, "notes.md") && in(LEFT, "> .."));
 	bytes("k");
 	check(at("") && in(LEFT, "alpha/"));
@@ -364,7 +364,7 @@ static void left_keys(void)
 	for (int i = 0; i < 2; i++) {
 		bytes("\020");
 		bytes(root);
-		bytes("/alpha\rgg");
+		bytes("/alpha\r\033[H");
 		check(at("") && in(LEFT, "> .."));
 		bytes(i ? "h" : "\033[D");
 		check(at("") && !in(LEFT, "> .."));
@@ -390,7 +390,7 @@ static void center_keys(void)
 	start(NULL);
 	bytes("G");
 	check(strcmp(chosen(CENTER), "to-nothing") == 0);
-	bytes("gg");
+	bytes("\033[H");
 	check(strcmp(chosen(CENTER), "alpha") == 0);
 	bytes("\033[B\033[B\033[A");
 	check(strcmp(chosen(CENTER), "bravo") == 0);
@@ -411,7 +411,7 @@ static void center_keys(void)
 
 	/* The right arrow opens a folder, or a link to one, and stays in the
 	 * center. In an empty folder it does nothing. */
-	bytes("ggjj\033[C");
+	bytes("\033[Hjj\033[C");
 	check(at("charlie") && ui.active == CENTER && in(CENTER, "> deep/"));
 	bytes("\033[C");
 	check(at("charlie/deep") && ui.active == CENTER);
@@ -433,7 +433,7 @@ static void center_keys(void)
 	check(in(RIGHT, "to-nothing"));
 	bytes("\033[D");
 	/* Tab reaches the right column from a folder too. */
-	bytes("gg\t");
+	bytes("\033[H\t");
 	check(at("") && ui.active == RIGHT && in(RIGHT, "alpha"));
 	bytes("\033[D");
 	check(ui.active == CENTER && strcmp(chosen(CENTER), "alpha") == 0);
@@ -492,6 +492,21 @@ static void center_keys(void)
 	check(in(CENTER, "aaa") && strcmp(chosen(CENTER), "charlie") == 0);
 
 	/* Help, commands and both ways to quit. */
+	/* g is the help at once, and closes it. */
+	bytes("g");
+	check(tam_tui_modal(tui) == TAM_TUI_MODAL_HELP);
+	bytes("g");
+	check(tam_tui_modal(tui) == TAM_TUI_MODAL_NONE);
+	/* In a prompt g is text; Ctrl+G is the help, and the prompt stays. */
+	bytes("/g");
+	check(strcmp(tam_tui_prompt_text(tui), "g") == 0);
+	bytes("\007");
+	check(tam_tui_modal(tui) == TAM_TUI_MODAL_HELP && ui.prompt == TF_PROMPT_FIND);
+	bytes("\033");
+	check(tam_tui_modal(tui) == TAM_TUI_MODAL_PROMPT && ui.prompt == TF_PROMPT_FIND);
+	check(strcmp(tam_tui_prompt_text(tui), "g") == 0);
+	bytes("\033");
+	check(ui.prompt == TF_PROMPT_NONE);
 	bytes("\007");
 	check(tam_tui_modal(tui) == TAM_TUI_MODAL_HELP);
 	bytes("\033");
@@ -525,7 +540,7 @@ static void right_column(void)
 	check(!in(RIGHT, "a line 1 ") && in(RIGHT, "notes.md"));
 	bytes("G");
 	check(in(RIGHT, "a line 300 ") && in(RIGHT, "KiB, changed"));
-	bytes("gg");
+	bytes("\033[H");
 	check(in(RIGHT, "a line 1 "));
 	/* The keys go round the three columns. */
 	bytes("\t");
@@ -676,7 +691,7 @@ static void other_clicks(void)
 	check(!ui.locked[CENTER]);
 
 	/* The hints and a prompt's words. */
-	click_on("Ctrl+G Help", LEFT_CLICK);
+	click_on("g Help", LEFT_CLICK);
 	check(tam_tui_modal(tui) == TAM_TUI_MODAL_HELP);
 	bytes("\033");
 	bytes("/br");
@@ -687,7 +702,7 @@ static void other_clicks(void)
 	check(ui.prompt == TF_PROMPT_NONE && shown("find: br"));
 	click_on("Ctrl+E Commands", LEFT_CLICK);
 	bytes("quit");
-	click_on("Ctrl+Q", LEFT_CLICK);
+	click_on("Quit", LEFT_CLICK);
 	check(!ui.running);
 	stop();
 }

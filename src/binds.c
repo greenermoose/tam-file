@@ -10,7 +10,8 @@
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
 static const tam_tui_action_t builtin[] = {
-	{ "guidance", "Help", { "Ctrl+G" }, TAM_TUI_HINT },
+	{ "guidance", "Help", { "g", "Ctrl+G" }, TAM_TUI_HINT },
+	{ "quit", "Quit", { "q", "Ctrl+Q" }, TAM_TUI_HINT },
 	{ "execute", "Commands", { "Ctrl+E" }, TAM_TUI_HINT },
 	{ "open", "Open", { "Enter", "Ctrl+O" }, TAM_TUI_MENU },
 	{ "parent", "Go to the parent folder", { "h" }, TAM_TUI_MENU },
@@ -19,7 +20,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "down", "Move down", { "Down", "j" }, 0 },
 	{ "page-up", "Move up a screen", { "PageUp", "b" }, 0 },
 	{ "page-down", "Move down a screen", { "PageDown", "Space" }, 0 },
-	{ "first", "Go to the first entry", { "Home", "g g" }, 0 },
+	{ "first", "Go to the first entry", { "Home" }, 0 },
 	{ "last", "Go to the last entry", { "End", "G" }, 0 },
 	{ "left", "Column on the left, then up", { "Left" }, 0 },
 	{ "right", "Open folder, or column right", { "Right" }, 0 },
@@ -35,7 +36,6 @@ static const tam_tui_action_t builtin[] = {
 	{ "update", "Refresh the view", { "Ctrl+U" }, 0 },
 	{ "clear-screen", "Redraw the screen", { "Ctrl+L" }, 0 },
 	{ "cancel", "Close, cancel or unlock", { "Escape" }, 0 },
-	{ "quit", "Quit", { "Ctrl+Q", "q" }, 0 },
 };
 
 /* The action each keymap.ini name stands for, in enum tf_action order. */
@@ -65,11 +65,11 @@ static void drop_key(tam_tui_action_t *action, const tam_key_event_t *key)
 }
 
 /* A configured key replaces the action's first key and is taken from
- * every other action. "open", "find" and "quit" keep their second key. */
+ * every other action. "open", "guidance", "find" and "quit" keep a second. */
 static void apply_config(tam_tui_action_t *table, const struct tf_config *cfg)
 {
 	static const char *const second[TF_ACT_COUNT] = {
-		"Ctrl+O", NULL, NULL, NULL, NULL, "/", "q"
+		"Ctrl+O", "g", NULL, NULL, NULL, "/", "q"
 	};
 	for (int a = 0; a < TF_ACT_COUNT; a++) {
 		if (!cfg->bindings[a].set)

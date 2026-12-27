@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.6)
+## The browser (0.3.7)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -14,7 +14,7 @@ the menus, the help and `--binds`.
 | --- | --- |
 | `Up` `Down`, `k` `j` | move one row |
 | `PageUp` `PageDown`, `b` `Space` | move one screen |
-| `Home` `End`, `g g` `G` | first and last row |
+| `Home`, `End` or `G` | first and last row |
 | `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, move into a folder or follow a link |
 | `l`, `h` | the same as `Enter`; go to the folder above |
 | `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
@@ -24,7 +24,8 @@ the menus, the help and `--binds`.
 | `n` `N` | next and previous match |
 | `Ctrl+S` | sort by name, natural, size, mtime, extension |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
-| `Ctrl+G`, `Ctrl+E` | help, commands |
+| `g`, `Ctrl+G` | help; in a prompt or menu, where `g` is text, `Ctrl+G` |
+| `Ctrl+E` | commands |
 | `Escape` | close a box, prompt or error; otherwise unlock. Never quits |
 | `q`, `Ctrl+Q` | quit |
 
@@ -36,6 +37,9 @@ left arrow goes up a level, and does nothing at `/`. The first row there is
 In the center the right arrow opens a folder, or a link to one, because the
 right column only describes those. On a file it goes to the right column,
 where the arrows scroll the text. `Tab` always changes column.
+
+`g g` went to the first row until 0.3.7. `Home` does that; `g` always
+means help.
 
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.
@@ -71,7 +75,7 @@ list under the pointer. The words on the bottom row, menu entries and
   `Ctrl+V` paste and `Ctrl+E` the named-command palette (PH02-PH03).
 - `Ctrl+P` pauses a foreground child and `Ctrl+\` interrupts it when
   external previewers and search tools run (PH04).
-- Prefix hints (`g`, `c`, `d`, `z`) appear only when a user binds chords
+- Prefix hints (`c`, `d`, `z`) appear only when a user binds chords
   with that prefix; they are not built in (PH05).
 
 ## Console and rebinding
