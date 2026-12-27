@@ -3,10 +3,13 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W20
+Updated: 2026-12-27, with W23
 
 
 STATE
+
+  0.3.12 on dev (W23): shorter rebuilds. The program is unchanged. Not
+  installed.
 
   0.3.11 on dev (W22): one footer layout, keys at the left and name and
   version at the right. Not yet tried by Fred.
