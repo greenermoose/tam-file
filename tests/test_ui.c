@@ -305,10 +305,10 @@ static void columns(void)
 	/* At the top the first row is "/", and names start with one. */
 	bytes("\020/dev\r");
 	check(row_in(LEFT, "/") == 1 && in(LEFT, "> /dev/") && !in(LEFT, ".."));
-	bytes("h");
+	bytes("\005parent\r");
 	check(strcmp(ui.folder, "/") == 0 && ui.lists[LEFT].current == 0);
 	check(row_in(LEFT, "> / ") == 1 && in(CENTER, "> /dev/"));
-	bytes("h");
+	bytes("\005parent\r");
 	check(strcmp(ui.folder, "/") == 0);
 
 	/* A hidden folder has a row while it is the folder shown. */
@@ -360,13 +360,13 @@ static void left_keys(void)
 	bytes("\033[D\033[D");
 	check(strcmp(ui.folder, "/") == 0 && ui.lists[LEFT].current == 0 &&
 	      ui.active == LEFT && !ui.error);
-	/* From ".." too it is one level, by the arrow and by h. */
+	/* From ".." too it is one level, by the arrow and by the menu. */
 	for (int i = 0; i < 2; i++) {
 		bytes("\020");
 		bytes(root);
 		bytes("/alpha\r\033[H");
 		check(at("") && in(LEFT, "> .."));
-		bytes(i ? "h" : "\033[D");
+		bytes(i ? "\005parent\r" : "\033[D");
 		check(at("") && !in(LEFT, "> .."));
 	}
 	bytes("\020");
@@ -388,7 +388,7 @@ static void left_keys(void)
 static void center_keys(void)
 {
 	start(NULL);
-	bytes("G");
+	bytes("\033[F");
 	check(strcmp(chosen(CENTER), "to-nothing") == 0);
 	bytes("\033[H");
 	check(strcmp(chosen(CENTER), "alpha") == 0);
@@ -399,10 +399,14 @@ static void center_keys(void)
 	bytes("b");
 	check(ui.lists[CENTER].current == 0);
 
+	/* These are not keys here: Home, End and the arrows are. */
+	bytes("GhlG");
+	check(at("") && strcmp(chosen(CENTER), "alpha") == 0 && ui.active == CENTER);
+
 	/* Into a folder and out: back on the folder that was left. */
-	bytes("jjl");
+	bytes("jj\r");
 	check(at("charlie") && strcmp(chosen(LEFT), "charlie") == 0);
-	bytes("h");
+	bytes("\005parent\r");
 	check(at("") && strcmp(chosen(CENTER), "charlie") == 0);
 	bytes("-");
 	check(at("charlie"));
@@ -415,20 +419,20 @@ static void center_keys(void)
 	check(at("charlie") && ui.active == CENTER && in(CENTER, "> deep/"));
 	bytes("\033[C");
 	check(at("charlie/deep") && ui.active == CENTER);
-	bytes("hh");
+	bytes("\005parent\r\005parent\r");
 	check(at("") && strcmp(chosen(CENTER), "charlie") == 0);
 	bytes("k\033[C");
 	check(at("bravo") && ui.active == CENTER && in(CENTER, "Empty folder"));
 	bytes("\033[C");
 	check(at("bravo") && ui.active == CENTER);
-	bytes("hG");
+	bytes("\005parent\r\033[F");
 	while (strcmp(chosen(CENTER), "to-folder") != 0 &&
 	       ui.lists[CENTER].current > 0)
 		bytes("k");
 	bytes("\033[C");
 	check(at("charlie") && ui.active == CENTER);
 	/* On a link to nothing it goes to the right column. */
-	bytes("-G\033[C");
+	bytes("-\033[F\033[C");
 	check(at("") && ui.active == RIGHT && !ui.error);
 	check(in(RIGHT, "to-nothing"));
 	bytes("\033[D");
@@ -439,11 +443,11 @@ static void center_keys(void)
 	check(ui.active == CENTER && strcmp(chosen(CENTER), "alpha") == 0);
 
 	/* A long folder scrolls. */
-	bytes("\rG");
+	bytes("\r\033[F");
 	check(in(CENTER, "> file39") && !in(CENTER, "file00"));
 	bytes("\r");
 	check(shown("Opening files is not available yet"));
-	bytes("h");
+	bytes("\005parent\r");
 
 	/* Sorting: natural order puts 2 before 10. */
 	check(row_in(CENTER, "image10.png") < row_in(CENTER, "image2.png"));
@@ -538,7 +542,7 @@ static void right_column(void)
 	edges(RIGHT, &from, &to);
 	mouse(WHEEL_DOWN, row, from + 3);
 	check(!in(RIGHT, "a line 1 ") && in(RIGHT, "notes.md"));
-	bytes("G");
+	bytes("\033[F");
 	check(in(RIGHT, "a line 300 ") && in(RIGHT, "KiB, changed"));
 	bytes("\033[H");
 	check(in(RIGHT, "a line 1 "));
@@ -638,7 +642,7 @@ static void pointer(void)
 	click(CENTER, "notes.md");
 	click(CENTER, "alpha/");
 	check(at("alpha") && !ui.locked[CENTER]);
-	bytes("h");
+	bytes("\005parent\r");
 
 	/* Links: where they go, and a click follows them. */
 	hover(CENTER, "to-file@");
@@ -678,13 +682,13 @@ static void other_clicks(void)
 	/* The menu's Open opens; it is not a lock. */
 	click_on("Open", LEFT_CLICK);
 	check(at("bravo") && !ui.locked[LEFT]);
-	bytes("h");
+	bytes("\005parent\r");
 	/* Without reports of the pointer, the first click chooses. */
 	mouse(LEFT_CLICK, row_in(CENTER, "charlie/"), from + 3);
 	check(at("") && strcmp(chosen(CENTER), "charlie") == 0);
 	mouse(LEFT_CLICK, row_in(CENTER, "charlie/"), from + 3);
 	check(at("charlie"));
-	bytes("h");
+	bytes("\005parent\r");
 	mouse(LEFT_CLICK, row_in(CENTER, "notes.md"), from + 3);
 	check(ui.locked[CENTER] && in(RIGHT, "a line 1 "));
 	mouse(LEFT_CLICK, row_in(CENTER, "notes.md"), from + 3);
@@ -716,7 +720,7 @@ static void unreadable(void)
 	snprintf(path, sizeof path, "%s/bravo", root);
 	check(chmod(path, 0) == 0);
 	start(NULL);
-	bytes("jl");
+	bytes("j\r");
 	check(at("bravo") && in(CENTER, "Permission denied") && in(LEFT, ".."));
 	click(LEFT, "..");
 	check(at(""));

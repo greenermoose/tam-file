@@ -1,4 +1,4 @@
-W19 PLAIN g FOR THE HELP (0.3.7)
+W19 PLAIN g FOR THE HELP, AND NO G, h OR l (0.3.7, 0.3.8)
 
 Date: 2026-12-27
 AI harness: Claude Code 2.1.358
@@ -9,13 +9,16 @@ GUIDANCE
   Fred: "I don't understand why I can't type plain g and need to do Ctrl
   + G to show the guide for keybinding and using tam-file."
   Fred: "yes, make plain g and q the rule. g g should go aay."
+  Fred, on the other Vim keys: "drop G, h and l, keep j and k"
 
 DONE
 
   - g opens the help at once and closes it. g g is gone. The bottom row
     shows g Help and q Quit. Ctrl+G works in prompts and menus too.
   - Needs libtam 0.47.0, which opens the help over a prompt.
-  - make test and make sanitize pass.
+  - 0.3.8: G, h and l are gone, with the action l had. Go to the parent
+    folder has no key but stays in the menu.
+  - make test and make sanitize pass for both.
 
 FAILED
 
@@ -23,5 +26,4 @@ FAILED
 
 HANDOFF
 
-  G still goes to the last row, and h j k l still move. Fred has not said
-  whether those Vim habits go too.
+  Fred's trial of 0.3.8.

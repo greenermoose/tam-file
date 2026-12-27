@@ -8,8 +8,8 @@ Updated: 2026-12-27, with W19
 
 STATE
 
-  0.3.7 on dev (W19): plain g is the help and g g is gone, by Fred's
-  rule. Needs libtam 0.47.0. Installed in ~/.local/bin on bosgame.
+  0.3.8 on dev (W19): plain g is the help, and g g, G, h and l are gone,
+  by Fred's rule. j and k stay. Needs libtam 0.47.0. Installed in ~/.local/bin on bosgame.
 
   0.3.6 on dev (W18): Fred's three columns: folders, contents, file. The
   pointer chooses, a click locks. Needs libtam 0.46.0. arch/compositor.md
@@ -62,7 +62,7 @@ NEXT
 
 WAITING FOR FRED
 
-  - Try g and q in 0.3.7.
+  - Try 0.3.8: g, q, and moving with the arrows, End, j and k.
 
 
 WATCH OUT

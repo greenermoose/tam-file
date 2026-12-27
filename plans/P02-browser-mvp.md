@@ -75,6 +75,11 @@ opening.
     to the first row.
   - Needs `libtam` 0.47.0.
 
+- **0.3.8** (Fred, 2026-12-27):
+  - `G`, `h` and `l` are gone. `End`, the left arrow and `Enter` do those
+    jobs. `j` and `k` stay beside the arrows.
+  - Go to the parent folder stays in the menu, without a key of its own.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

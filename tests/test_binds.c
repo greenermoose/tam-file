@@ -42,7 +42,9 @@ int main(void)
 	assert(strstr(s, "Browser\t/\tfind\t"));
 	assert(strstr(s, "Browser\tg\tguidance\t"));
 	assert(strstr(s, "Browser\tCtrl+G\tguidance\t"));
-	assert(!strstr(s, "g g"));
+	assert(!strstr(s, "g g") && !strstr(s, "\tG\t") && !strstr(s, "\tShift+g\t"));
+	assert(!strstr(s, "\th\t") && !strstr(s, "\tl\t"));
+	assert(strstr(s, "\tj\tdown\t") && strstr(s, "\tk\tup\t"));
 	assert(strstr(s, "Browser\tCtrl+E\texecute\t"));
 	free(s);
 

@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.7)
+## The browser (0.3.8)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -14,9 +14,8 @@ the menus, the help and `--binds`.
 | --- | --- |
 | `Up` `Down`, `k` `j` | move one row |
 | `PageUp` `PageDown`, `b` `Space` | move one screen |
-| `Home`, `End` or `G` | first and last row |
+| `Home`, `End` | first and last row |
 | `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, move into a folder or follow a link |
-| `l`, `h` | the same as `Enter`; go to the folder above |
 | `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
 | `~`, `-` | home folder, previous folder |
 | `Ctrl+P` | type a path |
@@ -32,14 +31,16 @@ the menus, the help and `--binds`.
 On the left the arrows bring up each folder's contents as they move. The
 left arrow goes up a level, and does nothing at `/`. The first row there is
 `..`, or `/` at the top, where entries are listed as
-`/boot/`. A narrowed list leaves that row out; `h` still goes up.
+`/boot/`. A narrowed list leaves that row out; the left
+arrow still goes up.
 
 In the center the right arrow opens a folder, or a link to one, because the
 right column only describes those. On a file it goes to the right column,
 where the arrows scroll the text. `Tab` always changes column.
 
-`g g` went to the first row until 0.3.7. `Home` does that; `g` always
-means help.
+Gone since 0.3.7: `g g`, now `Home`; `g` always means help. Gone since
+0.3.8: `G`, now `End`; `h`, now `Left` (twice from the center); and `l`,
+now `Enter`. The menu still has Go to the parent folder.
 
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.

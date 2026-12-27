@@ -856,8 +856,6 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 	} else if (strcmp(id, "open") == 0) {
 		/* A click on a row has a target; the menu's Open has none. */
 		open_entry(ui, ev->clicked && ev->target, true);
-	} else if (strcmp(id, "enter") == 0) {
-		open_entry(ui, false, false);
 	} else if (strcmp(id, "parent") == 0) {
 		go_up(ui);
 	} else if (strcmp(id, "left") == 0) {
