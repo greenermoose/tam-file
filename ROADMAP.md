@@ -48,19 +48,19 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | Built (2026-12-11); Fred's trial pending |
-| **0.2.1** | Sorting and filtering; natural/alphabetical/size/mtime/extension modes, dirs-first, and per-folder view/sort persistence | Built (2026-12-11); Fred's trial pending |
-| **0.2.2** | Navigation and history: arrows, h/j/k/l, gg/G, ~, -, type-ahead path entry, incremental find, and parent/current pane movement | Built (2026-12-11); Fred's trial pending |
+| **0.2.0** | Incremental directory scanner with `stat`/`lstat` metadata, streaming directory loading, and stable entry identity | Done (2026-12-27) |
+| **0.2.1** | Sorting and filtering; natural/alphabetical/size/mtime/extension modes, dirs-first, and per-folder view/sort persistence | Done (2026-12-27) |
+| **0.2.2** | Navigation and history: arrows, h/j/k/l, gg/G, ~, -, type-ahead path entry, incremental find, and parent/current pane movement | Done (2026-12-27) |
 | **0.2.3–0.2.4** | musl linkage and readelf failure checks | Done |
 | **0.2.5** | `--binds` prints the keys in effect, for tam-keys | Done (2026-12-24) |
 | **0.2.6** | Make runs without the timer when it cannot start | Done (2026-12-26) |
-| **0.3.0** | The shared terminal interface (`libtam-tui`): lists that scroll, menus, prompts, help and the mouse | Built (2026-12-26); Fred's trial under way |
+| **0.3.0** | The shared terminal interface (`libtam-tui`): lists that scroll, menus, prompts, help and the mouse | Done (2026-12-27) |
 | **0.3.1** | `..` is a row that opens the folder above | Built (2026-12-26); Fred used it |
 | **0.3.2** | Entries of `/` are listed as `/boot/` | Built (2026-12-26); Fred used it |
 | **0.3.3** | The left column is empty at `/` | Built (2026-12-26); replaced by 0.3.4 |
-| **0.3.4** | Fred's three columns: folders on the left, the chosen folder in the center, the chosen file's details and text on the right; the pointer chooses, a click locks, and links are followed | Built (2026-12-26); Fred's trial under way |
-| **0.3.5** | The left arrow goes up a level in the left column | Built (2026-12-26); Fred's trial under way |
-| **0.3.6** | The right arrow opens a folder in the center column | Built (2026-12-26); Fred's trial pending |
+| **0.3.4** | Fred's three columns: folders on the left, the chosen folder in the center, the chosen file's details and text on the right; the pointer chooses, a click locks, and links are followed | Done (2026-12-27) |
+| **0.3.5** | The left arrow goes up a level in the left column | Done (2026-12-27) |
+| **0.3.6** | The right arrow opens a folder in the center column | Done (2026-12-27); Fred accepted the build |
 | Unassigned | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
 
 ### Phase PH03: Async file operations and task scheduler (0.4.0–0.4.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)

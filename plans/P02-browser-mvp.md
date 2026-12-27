@@ -1,8 +1,8 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** in progress. 0.2.0–0.2.2 built 2026-12-11 and waiting for
-  Fred to try them. The file opener remains planned.
+- **Status:** in progress. Fred accepted 0.3.6 on 2026-12-27. The file
+  opener remains planned.
 - **Versions:** 0.2.0–0.2.2. Linkage tests used 0.2.3 and 0.2.4.
 
 ## Goal
