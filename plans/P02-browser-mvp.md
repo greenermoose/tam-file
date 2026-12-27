@@ -1,8 +1,8 @@
 # P02: Directory browser and navigation MVP
 
 - **Phase:** PH02
-- **Status:** in progress. Fred accepted 0.3.6 on 2026-12-27. The file
-  opener remains planned.
+- **Status:** in progress. Fred accepted 0.3.6 on 2026-12-27. Files open
+  since 0.3.9; `--cwd-file` remains planned.
 - **Versions:** 0.2.0–0.2.2. Linkage tests used 0.2.3 and 0.2.4.
 
 ## Goal
@@ -80,9 +80,17 @@ opening.
     jobs. `j` and `k` stay beside the arrows.
   - Go to the parent folder stays in the menu, without a key of its own.
 
-- **File opener (version unassigned)**
-  - File opener rules via `tam_exec` (MIME/extension dispatch) and
-    `--cwd-file` for shell `cd`-on-exit integration.
+- **0.3.9** (2026-12-27):
+  - `Enter`, `Ctrl+O` and the menu's Open show a file through `tam-open`,
+    which chooses the program. The folder is read again afterwards, and the
+    row, lock and find stay.
+  - A link to a file opens that file from here; it used to go to the file's
+    folder. A click still goes there.
+  - Needs `libtam` 0.47.1 and `tam-open` 0.3.1.
+
+- **Shell folder (version unassigned)**
+  - `--cwd-file` for shell `cd`-on-exit integration. File rules are
+    `tam-open`'s job, not this program's.
 
 ## Acceptance
 

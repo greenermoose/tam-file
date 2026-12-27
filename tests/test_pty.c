@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The built program in a pseudo-terminal: keys and mouse reports in, the
- * screen's bytes out, a new window size, and the terminal put back.
+ * screen's bytes out, a new window size, a file opened by another program,
+ * and the terminal put back.
  */
 #define _XOPEN_SOURCE 700
 
@@ -70,6 +71,23 @@ static void type(const char *bytes)
 		fail("write");
 }
 
+/* A stand-in for tam-open: it says so and waits for a line. */
+static void stand_in(const char *dir)
+{
+	char path[PATH_MAX], search[PATH_MAX + 64];
+	snprintf(path, sizeof path, "%s/.bin", dir);
+	if (mkdir(path, 0700) != 0)
+		fail("mkdir");
+	snprintf(search, sizeof search, "%s:/usr/local/bin:/usr/bin:/bin", path);
+	setenv("PATH", search, 1);
+	snprintf(path, sizeof path, "%s/.bin/tam-open", dir);
+	FILE *f = fopen(path, "w");
+	if (!f || fputs("#!/bin/sh\necho \"OPENED ${2##*/}\"\nread -r line\n"
+	                "echo \"READ $line\"\n", f) < 0 ||
+	    fclose(f) != 0 || chmod(path, 0700) != 0)
+		fail("cannot write the stand-in");
+}
+
 int main(int argc, char **argv)
 {
 	if (argc != 2)
@@ -89,6 +107,7 @@ int main(int argc, char **argv)
 	if (fd < 0 || close(fd) != 0)
 		return 1;
 	snprintf(config, sizeof config, "%s/.config", dir);
+	stand_in(dir);
 	setenv("XDG_CONFIG_HOME", config, 1);
 	setenv("TERM", "xterm-256color", 1);
 	setenv("LC_ALL", "C.UTF-8", 1);
@@ -140,6 +159,39 @@ int main(int argc, char **argv)
 	expect("Find:");
 	type("\033");
 	expect("sort:");
+
+	/* Opening a file. The other program gets the terminal as a shell would
+	 * give it, and the window changes size while it runs. */
+	type("\033[<35;25;3M");
+	expect("> QQQQ/");
+	type("\r");
+	expect("> ZEBRA");
+	type("\r");
+	expect("\033[?1003l");
+	expect("\033[?1049l");
+	expect("OPENED ZEBRA");
+	struct termios lent;
+	if (tcgetattr(slave, &lent) != 0 || lent.c_lflag != before.c_lflag ||
+	    lent.c_iflag != before.c_iflag || lent.c_oflag != before.c_oflag)
+		fail("the terminal was not lent as it was found");
+	size.ws_row = 24;
+	if (ioctl(slave, TIOCSWINSZ, &size) != 0 || kill(child, SIGWINCH) != 0)
+		fail("cannot resize");
+	type("a line\n");
+	expect("READ a line");
+	expect("\033[?1049h");
+	expect("\033[?1003h");
+	expect("\033[24;"); /* the new bottom row */
+	expect("> ZEBRA");
+	/* Ctrl+C ends the other program only. */
+	type("\r");
+	expect("OPENED ZEBRA");
+	type("\003");
+	expect("\033[?1049h");
+	expect("status 130");
+	expect("> ZEBRA");
+	type("\014"); /* any action takes the message away */
+	expect("Ctrl+E Commands");
 
 	forget();
 	size.ws_col = 100;

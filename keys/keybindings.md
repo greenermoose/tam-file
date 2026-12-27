@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.8)
+## The browser (0.3.9)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -15,7 +15,7 @@ the menus, the help and `--binds`.
 | `Up` `Down`, `k` `j` | move one row |
 | `PageUp` `PageDown`, `b` `Space` | move one screen |
 | `Home`, `End` | first and last row |
-| `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, move into a folder or follow a link |
+| `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, open: move into a folder, or show a file in its program |
 | `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
 | `~`, `-` | home folder, previous folder |
 | `Ctrl+P` | type a path |
@@ -37,6 +37,11 @@ arrow still goes up.
 In the center the right arrow opens a folder, or a link to one, because the
 right column only describes those. On a file it goes to the right column,
 where the arrows scroll the text. `Tab` always changes column.
+
+`Enter` on a file asks `tam-open` for the program, and closing that comes
+back to the same row. On a link it opens what the link names: a file opens
+from here, and a folder is followed. When `tam-open` has something to say,
+the text stays until `Enter`.
 
 Gone since 0.3.7: `g g`, now `Home`; `g` always means help. Gone since
 0.3.8: `G`, now `End`; `h`, now `Left` (twice from the center); and `l`,
@@ -66,7 +71,8 @@ that instead. A locked file also holds its folder. Where a terminal does
 not report the pointer, a first click chooses a folder or link and a second
 one opens it.
 
-A right click opens the row's menu; in a prompt it pastes. The wheel scrolls the
+A click never opens a file; Open in the menu does. A right click opens the
+row's menu; in a prompt it pastes. The wheel scrolls the
 list under the pointer. The words on the bottom row, menu entries and
 `Close` beside an error take a click. A click outside a box closes it.
 

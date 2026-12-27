@@ -247,6 +247,9 @@ static void make_file(const char *name, size_t size)
 	check(fd >= 0 && ftruncate(fd, (off_t)size) == 0 && close(fd) == 0);
 }
 
+static void stand_in(const char *then);
+static const char *opened(void);
+
 static void start(const char *keymap)
 {
 	char err[256];
@@ -446,7 +449,8 @@ static void center_keys(void)
 	bytes("\r\033[F");
 	check(in(CENTER, "> file39") && !in(CENTER, "file00"));
 	bytes("\r");
-	check(shown("Opening files is not available yet"));
+	check(strcmp(opened(), "alpha/file39") == 0);
+	check(in(CENTER, "> file39"));
 	bytes("\005parent\r");
 
 	/* Sorting: natural order puts 2 before 10. */
@@ -711,6 +715,125 @@ static void other_clicks(void)
 	stop();
 }
 
+/* A stand-in for tam-open that records what it was given, then does what a
+ * test asks. */
+static void stand_in(const char *then)
+{
+	char path[PATH_MAX];
+	snprintf(path, sizeof path, "%s.bin/tam-open", root);
+	FILE *f = fopen(path, "w");
+	check(f != NULL);
+	fprintf(f, "#!/bin/sh\n[ \"$1\" = -- ] && [ \"$TAM_OPEN_HOLD\" = 1 ] || exit 9\n"
+	        "printf '%%s' \"$2\" >'%s.bin/given'\n%s\n", root, then);
+	check(fclose(f) == 0 && chmod(path, 0700) == 0);
+}
+
+/* The path the stand-in was given, without the root; "" for none. It is
+ * forgotten once read. */
+static const char *opened(void)
+{
+	static char given[PATH_MAX];
+	char path[PATH_MAX];
+	size_t skip = strlen(root) + 1;
+	snprintf(path, sizeof path, "%s.bin/given", root);
+	FILE *f = fopen(path, "r");
+	if (!f)
+		return "";
+	size_t n = fread(given, 1, sizeof given - 1, f);
+	given[n] = '\0';
+	check(fclose(f) == 0 && unlink(path) == 0);
+	check(n > skip && strncmp(given, root, skip - 1) == 0);
+	return given + skip;
+}
+
+static void opening(void)
+{
+	start(NULL);
+	/* Enter, Ctrl+O and the menu open; the row and folder stay. */
+	hover(CENTER, "notes.md");
+	bytes("\r");
+	check(strcmp(opened(), "notes.md") == 0);
+	check(at("") && strcmp(chosen(CENTER), "notes.md") == 0);
+	bytes("\017");
+	check(strcmp(opened(), "notes.md") == 0);
+	int from, to, row = row_in(CENTER, "report.pdf");
+	edges(CENTER, &from, &to);
+	mouse(RIGHT_CLICK, row, from + 3);
+	click_on("Open", LEFT_CLICK);
+	check(strcmp(opened(), "report.pdf") == 0);
+	check(strcmp(chosen(CENTER), "report.pdf") == 0);
+
+	/* A click locks and never opens. The lock is there after opening. */
+	click(CENTER, "notes.md");
+	check(ui.locked[CENTER] && !*opened());
+	bytes("\r");
+	check(strcmp(opened(), "notes.md") == 0);
+	check(ui.locked[CENTER] && in(RIGHT, "a line 1 "));
+	bytes("\033");
+
+	/* A narrowed list stays narrowed. */
+	bytes("/not\r\r");
+	check(strcmp(opened(), "notes.md") == 0);
+	check(shown("find: not") && !in(CENTER, "report.pdf"));
+	bytes("/\177\177\177\r");
+
+	/* Names that a shell or an option parser would misread. */
+	make_file("-rf $HOME ;'", 1);
+	bytes("\025");
+	hover(CENTER, "-rf $HOME ;'");
+	bytes("\r");
+	check(strcmp(opened(), "-rf $HOME ;'") == 0);
+
+	/* A link to a file opens here. One to a folder is followed, and one to
+	 * nothing says so. */
+	hover(CENTER, "to-file@");
+	bytes("\r");
+	check(strcmp(opened(), "to-file") == 0 && at(""));
+	check(strcmp(chosen(CENTER), "to-file") == 0);
+	hover(CENTER, "to-folder@");
+	bytes("\r");
+	check(!*opened() && at("charlie"));
+	bytes("-");
+	hover(CENTER, "to-nothing@");
+	bytes("\r");
+	check(!*opened() && shown("No such file"));
+	bytes("\033");
+
+	/* A refusal. */
+	stand_in("exit 3");
+	hover(CENTER, "notes.md");
+	bytes("\r");
+	check(strcmp(opened(), "notes.md") == 0 && shown("status 3"));
+	check(strcmp(chosen(CENTER), "notes.md") == 0);
+	bytes("\033");
+
+	/* The locked file goes away, and another comes, while it is open. */
+	char then[PATH_MAX * 2 + 32];
+	snprintf(then, sizeof then, "rm -- \"$2\"; : >'%s/newcomer'", root);
+	stand_in(then);
+	make_file("passing", 1);
+	bytes("\025");
+	click(CENTER, "passing");
+	check(ui.locked[CENTER]);
+	bytes("\r");
+	check(strcmp(opened(), "passing") == 0);
+	check(!in(CENTER, "passing") && in(CENTER, "newcomer"));
+	check(at("") && !ui.locked[CENTER] && *chosen(CENTER));
+
+	/* No tam-open at all. */
+	char *path = getenv("PATH");
+	char *old = path ? strdup(path) : NULL;
+	check(old != NULL && setenv("PATH", root, 1) == 0);
+	hover(CENTER, "report.pdf"); /* the pointer may be on the row already */
+	hover(CENTER, "notes.md");
+	bytes("\r");
+	check(shown("tam-open is not installed") && at(""));
+	check(setenv("PATH", old, 1) == 0);
+	free(old);
+	stand_in("");
+	stop();
+}
+
 /* A folder that cannot be read still shows where it is, and the way out. */
 static void unreadable(void)
 {
@@ -764,6 +887,13 @@ int main(void)
 		make_file(name, 0);
 	}
 	check(setenv("HOME", root, 1) == 0);
+	/* Beside the root, not in it: the lists show everything there. */
+	char bin[PATH_MAX], search[PATH_MAX * 2];
+	snprintf(bin, sizeof bin, "%s.bin", root);
+	check(mkdir(bin, 0700) == 0);
+	snprintf(search, sizeof search, "%s:/usr/local/bin:/usr/bin:/bin", bin);
+	check(setenv("PATH", search, 1) == 0);
+	stand_in("");
 
 	columns();
 	left_keys();
@@ -771,11 +901,12 @@ int main(void)
 	right_column();
 	pointer();
 	other_clicks();
+	opening();
 	unreadable();
 	rebound();
 
-	char command[PATH_MAX + 16];
-	snprintf(command, sizeof command, "rm -rf -- '%s'", root);
+	char command[PATH_MAX * 2];
+	snprintf(command, sizeof command, "rm -rf -- '%s' '%s.bin'", root, root);
 	check(system(command) == 0);
 	puts("test_ui: ok");
 	return 0;

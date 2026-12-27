@@ -4,7 +4,7 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.3.8` (branch `dev`; PH02 in progress)
+- **Current version:** `0.3.9` (branch `dev`; PH02 in progress)
 - **Progress:** 1 of 6 phases done (PH02 directory browser in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
@@ -63,7 +63,8 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | **0.3.6** | The right arrow opens a folder in the center column | Done (2026-12-27); Fred accepted the build |
 | **0.3.7** | Plain `g` opens the help, also shown with `q` on the bottom row; `g g` is gone | Built (2026-12-27); Fred's trial pending |
 | **0.3.8** | `G`, `h` and `l` are gone; `j` and `k` stay | Built (2026-12-27); Fred's trial pending |
-| Unassigned | File opener rules via `tam_exec`, MIME/extension dispatch, open-with fallback, and `--cwd-file` shell integration | Planned |
+| **0.3.9** | Files open through `tam-open` and closing them returns to the same row; a link to a file opens it | Built (2026-12-27); Fred's trial pending |
+| Unassigned | `--cwd-file` shell integration | Planned |
 
 ### Phase PH03: Async file operations and task scheduler (0.4.0–0.4.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
 

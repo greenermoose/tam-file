@@ -3,10 +3,14 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W19
+Updated: 2026-12-27, with W20
 
 
 STATE
+
+  0.3.9 on dev (W20): files open through tam-open, and closing them comes
+  back to the same row. Needs libtam 0.47.1 and tam-open 0.3.1 (tam-stem
+  0.3.26). Installed in ~/.local/bin on bosgame with that tam-open.
 
   0.3.8 on dev (W19): plain g is the help, and g g, G, h and l are gone,
   by Fred's rule. j and k stay. Needs libtam 0.47.0. Installed in ~/.local/bin on bosgame.
@@ -56,17 +60,20 @@ STATE
 
 NEXT
 
-  1. Open files with tam-open and return to the same place: the file
-     opener in plans/P02-browser-mvp.md.
+  1. Copy, move and rename: plans/P03-async-file-ops.md.
 
 
 WAITING FOR FRED
 
-  - Try 0.3.8: g, q, and moving with the arrows, End, j and k.
+  - Try 0.3.9: open files of each kind and come back. Also g, q, and
+    moving with the arrows, End, j and k (0.3.8).
 
 
 WATCH OUT
 
+  - The Makefile looks in ~/.local before PKG_CONFIG_PATH from the
+    environment. To build with another libtam, give it on the command line:
+    make PKG_CONFIG_PATH=<prefix>/lib/pkgconfig.
   - Default keys follow tam-idol/keys/keybindings.md, not a built-in
     vi mode; Vim chords may be a user keymap in PH05.
   - Every code change bumps VERSION in the same commit.

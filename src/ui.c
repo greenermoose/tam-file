@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui.h"
+#include "opener.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -691,12 +692,25 @@ static void open_left(struct tf_ui *ui, bool click)
 	catch_up(ui);
 }
 
-/* An entry in the center. Folders open and links are followed; a click
- * locks a file, or unlocks the locked one. */
+/* Open the chosen file and come back to the same row. The folder is read
+ * again, since the file may have changed or gone. */
+static void open_file(struct tf_ui *ui, const char *path)
+{
+	char why[256];
+	bool opened = tf_open_file(ui->tui, path, why, sizeof why);
+	refresh(ui);
+	if (!opened)
+		tf_ui_message(ui, why, true);
+}
+
+/* An entry in the center. Folders open, and so do files, or a link to one.
+ * Links to folders are followed. A click never opens a file: it locks it, or
+ * unlocks the locked one, and it goes where a link goes. */
 static void open_center(struct tf_ui *ui, bool click, bool say)
 {
 	const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
 	char path[PATH_MAX];
+	struct stat st;
 	if (!entry || !join(path, ui->folder, entry->name)) {
 		if (say)
 			tf_ui_message(ui, "No entry selected", false);
@@ -704,14 +718,15 @@ static void open_center(struct tf_ui *ui, bool click, bool say)
 	}
 	if (entry->kind == TF_ENTRY_DIRECTORY) {
 		navigate(ui, path, "");
-	} else if (entry->kind == TF_ENTRY_SYMLINK) {
+	} else if (entry->kind == TF_ENTRY_SYMLINK &&
+	           (click || stat(path, &st) != 0 || S_ISDIR(st.st_mode))) {
 		(void)open_path(ui, path);
 	} else if (click) {
 		bool shown = is_shown(ui, TF_CENTER, entry);
 		ui->locked[TF_CENTER] = !(shown && ui->locked[TF_CENTER]);
 		show_entry(ui);
-	} else if (say) {
-		tf_ui_message(ui, "Opening files is not available yet", false);
+	} else {
+		open_file(ui, path);
 	}
 }
 

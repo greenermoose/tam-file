@@ -1,0 +1,39 @@
+W20 OPEN FILES (0.3.9)
+
+Date: 2026-12-27
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Do the next open work slice of tamlinux 0.9. Coordinate with the
+  other agents." He approved the plan for this one, with links to files
+  opening the file.
+
+DONE
+
+  - Enter, Ctrl+O and the menu's Open run tam-open on the file's full path.
+    The row, folder, lock and find are there afterwards. src/opener.c.
+  - The folder is read again, so a file that changed or went shows as it is.
+  - A link to a file opens it. A click still goes to where it is.
+  - Opened for real through tam-open, as on a console (TERM=linux and
+    xterm-256color): text, an empty file, a program, PDF, archive, HTML,
+    picture and a named pipe. Pausing the viewer gave the shell back.
+  - make test and make sanitize pass.
+
+FAILED
+
+  - The first test runs passed with old binaries: make had refused to build
+    for want of libtam 0.47.1. See WATCH OUT in WHATNOW.
+  - Ctrl+P in an opened tam-view left the terminal stuck. Fixed in libtam
+    0.47.1 (its B8); tam-view needs a rebuild to get it.
+
+NOT CHECKED
+
+  A real console, and desktop programs (PDF, pictures) opened from tam-file
+  on a real desktop.
+
+HANDOFF
+
+  Fred's trial. tam-view and tam-dump opening other files are later work in
+  their own repositories.

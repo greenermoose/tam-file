@@ -38,7 +38,7 @@ PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
 # libtam and its terminal interface, libtam-tui, linked statically.
-LIBTAM_MIN = 0.47.0
+LIBTAM_MIN = 0.47.1
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
 LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
@@ -54,7 +54,8 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -DTAM_FILE_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/config.c src/ui.c src/browser.c src/preview.c src/binds.c
+CORE_SRCS = src/config.c src/ui.c src/browser.c src/preview.c src/binds.c \
+	src/opener.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_config test_browser test_preview test_ui test_binds

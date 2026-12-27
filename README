@@ -10,11 +10,8 @@ three-pane Miller-column UX and async task model while following the
 shared Tamlinux key map -- before diverging to add Tamlinux-native
 features and omit unnecessary complexity.
 
-Status: 0.2.1 directory sorting/filtering work is in progress on branch
-dev. The strict INI config, three-pane shell and incremental directory
-browser work; sorting/filtering are being refined. File opening and later
-file operations come in later versions; see ROADMAP.md for the phased
-design and plan.
+Status: 0.3.9 on branch dev browses, finds, sorts and opens files. Copying,
+moving, renaming and deleting come in later versions; see ROADMAP.md.
 
 Follows the tam-idol 1.8.1 standard.
 (https://github.com/greenermoose/tam-idol)
@@ -75,7 +72,8 @@ just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 BUILD AND TRY
 
 Prerequisites: a C17 compiler, POSIX libc, GNU Make and libtam (libtam.a,
-0.47.0 or later with libtam-tui). From this repository:
+0.47.1 or later with libtam-tui). Opening files needs tam-open 0.3.1 or later,
+from tam-stem. From this repository:
 
   make
   make test

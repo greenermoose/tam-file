@@ -18,6 +18,13 @@ file (`struct tf_preview`, right). Three functions carry the design:
 Folders and files are both read a part at a time, so moving on drops the
 rest.
 
+## Opening a file since 0.3.9
+
+`src/opener.c` suspends `libtam-tui`, runs `tam-open -- <full path>` in the
+foreground, and resumes. `tam-open` owns every rule about file types.
+`TAM_OPEN_HOLD=1` asks it to wait for `Enter` when it leaves text to read.
+`src/ui.c` then reads the folder again, as `Ctrl+U` does.
+
 ## The screen since 0.3.0
 
 `libtam-tui` draws the title row, the three panes, the status line, the
