@@ -34,6 +34,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "sort", "Change the sort order", { "Ctrl+S" }, TAM_TUI_MENU },
 	{ "update", "Refresh the view", { "Ctrl+U" }, 0 },
 	{ "clear-screen", "Redraw the screen", { "Ctrl+L" }, 0 },
+	{ "reload-keys", "Reload keys", { NULL }, 0 },
 	{ "cancel", "Close, cancel or unlock", { "Escape" }, 0 },
 };
 

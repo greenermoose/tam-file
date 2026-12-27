@@ -65,6 +65,10 @@ Configuration follows XDG conventions via tam_xdg_path:
   $XDG_CONFIG_HOME/tamlinux/tam-file/keymap.ini     Shared-standard bindings
   $XDG_CONFIG_HOME/tamlinux/tam-file/theme.ini      Borders and highlight
 
+Keys are best set in ~/.config/tamlinux/keys/ (standard.keys for every
+program, tam-file.keys for this one). After editing, tam-keys reload, or
+Reload keys under Ctrl+E.
+
 `--config-dir DIR` loads all three files from DIR; `-c FILE` overrides
 just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 

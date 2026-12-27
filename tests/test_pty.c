@@ -6,6 +6,7 @@
  */
 #define _XOPEN_SOURCE 700
 
+#include <tam_tui.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
@@ -109,6 +110,7 @@ int main(int argc, char **argv)
 	snprintf(config, sizeof config, "%s/.config", dir);
 	stand_in(dir);
 	setenv("XDG_CONFIG_HOME", config, 1);
+	setenv("XDG_RUNTIME_DIR", dir, 1);
 	setenv("TERM", "xterm-256color", 1);
 	setenv("LC_ALL", "C.UTF-8", 1);
 
@@ -199,7 +201,24 @@ int main(int argc, char **argv)
 		fail("cannot resize");
 	expect("Ctrl+E Commands");
 
-	type("q");
+	/* A running tam-file takes a new key when told to reload. */
+	char file[PATH_MAX + 64];
+	snprintf(file, sizeof file, "%s/tamlinux", config);
+	(void)mkdir(config, 0700);
+	(void)mkdir(file, 0700);
+	snprintf(file, sizeof file, "%s/tamlinux/keys", config);
+	(void)mkdir(file, 0700);
+	snprintf(file, sizeof file, "%s/tamlinux/keys/tam-file.keys", config);
+	FILE *keys = fopen(file, "w");
+	if (!keys || fputs("include standard\nunbind any q\nbind tam-file z quit\n",
+	                   keys) < 0 || fclose(keys) != 0)
+		fail("cannot write a key file");
+	forget();
+	if (tam_tui_keys_signal("tam-file") != 0)
+		fail("cannot signal a reload");
+	expect("reloaded");
+
+	type("z");
 	expect("\033[?1049l");
 	expect("\033[?1003l");
 	expect("\033[?1000l");

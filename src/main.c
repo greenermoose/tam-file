@@ -98,14 +98,29 @@ static int parse_args(int argc, char **argv, const char **config_file,
 
 /* One event, then the screen it leaves, before any more input: clicks and
  * questions are read against what is shown. */
-static void handle(struct tf_ui *ui, const tam_tui_event_t *ev)
+static void reload_keys(struct tf_ui *ui, tam_tui_actions_t *actions)
 {
-	tf_ui_event(ui, ev);
+	char err[256];
+	if (tam_tui_actions_reload(actions, err, sizeof err) < 0)
+		tf_ui_message(ui, err, true);
+	else
+		tf_ui_message(ui, "Keys reloaded", false);
+}
+
+static void handle(struct tf_ui *ui, tam_tui_actions_t *actions,
+                   const tam_tui_event_t *ev)
+{
+	if (ev->type == TAM_TUI_EVENT_ACTION &&
+	    strcmp(ev->action, "reload-keys") == 0)
+		reload_keys(ui, actions);
+	else
+		tf_ui_event(ui, ev);
 	if (ui->running)
 		(void)tf_ui_draw(ui);
 }
 
-static int run(struct tf_ui *ui, tam_tty_t *tty)
+static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
+               int keys_fd)
 {
 	unsigned char buf[512];
 	while (ui->running) {
@@ -118,7 +133,7 @@ static int run(struct tf_ui *ui, tam_tty_t *tty)
 			if (timeout == 50)
 				while (ui->running &&
 				       tam_tui_timeout(ui->tui, &ev) == 1)
-					handle(ui, &ev);
+					handle(ui, actions, &ev);
 			if (loading) {
 				tf_ui_step(ui);
 				(void)tf_ui_draw(ui);
@@ -127,6 +142,13 @@ static int run(struct tf_ui *ui, tam_tty_t *tty)
 		}
 		if (n == TAM_TTY_EOF)
 			break;
+		if (n == TAM_TTY_WOKEN) {
+			if (tam_tui_keys_signaled(actions, keys_fd)) {
+				reload_keys(ui, actions);
+				(void)tf_ui_draw(ui);
+			}
+			continue;
+		}
 		if (n == TAM_TTY_RESIZED) {
 			int rows, cols;
 			(void)tam_tty_size(tty, &rows, &cols);
@@ -149,7 +171,7 @@ static int run(struct tf_ui *ui, tam_tty_t *tty)
 				break;
 			off += (size_t)took;
 			while (ui->running && tam_tui_next(ui->tui, &ev) == 1)
-				handle(ui, &ev);
+				handle(ui, actions, &ev);
 		}
 		if (tf_ui_loading(ui)) {
 			tf_ui_step(ui);
@@ -263,7 +285,13 @@ int main(int argc, char **argv)
 		tf_ui_message(&ui, key_err, true);
 	tf_ui_step(&ui);
 	(void)tf_ui_draw(&ui);
-	int status = run(&ui, &tty);
+	/* Without a watch, Commands still has Reload keys. */
+	int keys_fd = tam_tui_keys_watch(actions);
+	tam_tty_watch_fd(&tty, keys_fd);
+	int status = run(&ui, &tty, actions, keys_fd);
+	tam_tty_watch_fd(&tty, -1);
+	if (keys_fd >= 0)
+		close(keys_fd);
 
 	tf_ui_close(&ui);
 	tam_tui_close(tui);
