@@ -60,6 +60,10 @@ opening.
     a click on a link goes to its destination.
   - Needs `libtam` 0.46.0.
 
+- **0.3.5:**
+  - In the left column the left arrow goes up a level, and does nothing at
+    `/`. `h` there does the same.
+
 - **File opener (version unassigned)**
   - File opener rules via `tam_exec` (MIME/extension dispatch) and
     `--cwd-file` for shell `cd`-on-exit integration.

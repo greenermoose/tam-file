@@ -5,7 +5,7 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.4)
+## The browser (0.3.5)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
@@ -29,7 +29,8 @@ the menus, the help and `--binds`.
 | `q`, `Ctrl+Q` | quit |
 
 On the left the arrows bring up each folder's contents as they move. The
-first row there is `..`, or `/` at the top, where entries are listed as
+left arrow goes up a level, and does nothing at `/`. The first row there is
+`..`, or `/` at the top, where entries are listed as
 `/boot/`. A narrowed list leaves that row out; `h` still goes up. On the
 right the arrows scroll the text.
 

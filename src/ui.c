@@ -323,14 +323,20 @@ static bool open_path(struct tf_ui *ui, const char *path)
 	return true;
 }
 
+/* Up a level, standing on the folder left behind. In the left column that
+ * is its first row, which may be on show already without being gone to. */
 static void go_up(struct tf_ui *ui)
 {
 	char parent[PATH_MAX], from[PATH_MAX];
 	if (is_top(ui->folder))
 		return;
 	snprintf(from, sizeof from, "%s", ui->folder);
-	parent_of(from, parent);
-	navigate(ui, parent, base_name(from));
+	if (ui->active == TF_LEFT)
+		snprintf(parent, sizeof parent, "%s",
+		         ui->browsers[TF_LEFT].path);
+	else
+		parent_of(from, parent);
+	navigate(ui, parent, strcmp(from, parent) != 0 ? base_name(from) : "");
 }
 
 static void refresh(struct tf_ui *ui)
@@ -669,12 +675,7 @@ static void open_left(struct tf_ui *ui, bool click)
 	if (!folder_of(ui, entry, path))
 		return;
 	if (entry->up && !is_top(path)) {
-		/* Stand on the folder left behind, unless the pointer had
-		 * already brought up the one above. */
-		char from[PATH_MAX];
-		snprintf(from, sizeof from, "%s", ui->folder);
-		navigate(ui, path, strcmp(from, path) != 0 ?
-		         base_name(from) : "");
+		go_up(ui);
 		return;
 	}
 	bool shown = strcmp(path, ui->folder) == 0;
@@ -842,7 +843,10 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 	} else if (strcmp(id, "parent") == 0) {
 		go_up(ui);
 	} else if (strcmp(id, "left") == 0) {
-		move_column(ui, -1, false);
+		if (ui->active == TF_LEFT)
+			go_up(ui);
+		else
+			move_column(ui, -1, false);
 	} else if (strcmp(id, "right") == 0) {
 		move_column(ui, 1, false);
 	} else if (strcmp(id, "next-pane") == 0) {

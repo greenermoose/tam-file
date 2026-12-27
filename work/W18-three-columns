@@ -1,4 +1,4 @@
-W18 THREE COLUMNS (0.3.4)
+W18 THREE COLUMNS (0.3.4, 0.3.5)
 
 Date: 2026-12-26
 AI harness: Claude Code 2.1.358
@@ -15,6 +15,8 @@ GUIDANCE
   folder in the center moves into it; clicking a link follows it.
   Fred: "Clicking a file in the center column locks it in place, just
   like clicking a folder in the left column."
+  Fred, trying 0.3.4: "Make it so left arrow goes up a level if you're in
+  the left column." At "/" it has no effect.
 
 DONE
 
@@ -22,6 +24,8 @@ DONE
     plans/P02 and keys/keybindings.md have the rules.
   - make test and make sanitize pass: each rule by pointer and by key on
     a screen in memory, and the built program in a pseudo-terminal.
+  - 0.3.5: the left arrow goes up a level in the left column. h there no
+    longer goes up two when ".." is chosen. Both test suites pass.
 
 CHOSEN WITHOUT ASKING
 
@@ -41,4 +45,4 @@ FAILED
 
 HANDOFF
 
-  Fred's trial goes on with 0.3.4.
+  Fred's trial goes on with 0.3.5.

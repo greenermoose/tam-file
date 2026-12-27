@@ -21,7 +21,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "page-down", "Move down a screen", { "PageDown", "Space" }, 0 },
 	{ "first", "Go to the first entry", { "Home", "g g" }, 0 },
 	{ "last", "Go to the last entry", { "End", "G" }, 0 },
-	{ "left", "Column on the left", { "Left" }, 0 },
+	{ "left", "Column on the left, then up", { "Left" }, 0 },
 	{ "right", "Column on the right", { "Right" }, 0 },
 	{ "next-pane", "Next column", { "Tab" }, 0 },
 	{ "previous-pane", "Previous column", { "Shift+Tab", "Alt+i" }, 0 },

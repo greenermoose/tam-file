@@ -343,8 +343,35 @@ static void left_keys(void)
 	/* Enter on a folder moves on to its contents. */
 	bytes("\020");
 	bytes(root);
-	bytes("/alpha\r\033[D\r");
+	bytes("/alpha\r\r");
 	check(ui.active == CENTER && at("alpha"));
+
+	/* The left arrow comes to the left column, and there goes up a level
+	 * at a time until "/", where it does nothing. */
+	bytes("\033[D");
+	check(ui.active == LEFT && at("alpha"));
+	bytes("\033[D");
+	check(ui.active == LEFT && at("") && strcmp(chosen(CENTER), "alpha") == 0);
+	check(strcmp(chosen(LEFT), strrchr(root, '/') + 1) == 0);
+	bytes("\033[D");
+	check(strcmp(ui.folder, "/tmp") == 0 && in(LEFT, "> /tmp/"));
+	bytes("\033[D");
+	check(strcmp(ui.folder, "/") == 0 && ui.lists[LEFT].current == 0);
+	bytes("\033[D\033[D");
+	check(strcmp(ui.folder, "/") == 0 && ui.lists[LEFT].current == 0 &&
+	      ui.active == LEFT && !ui.error);
+	/* From ".." too it is one level, by the arrow and by h. */
+	for (int i = 0; i < 2; i++) {
+		bytes("\020");
+		bytes(root);
+		bytes("/alpha\rgg");
+		check(at("") && in(LEFT, "> .."));
+		bytes(i ? "h" : "\033[D");
+		check(at("") && !in(LEFT, "> .."));
+	}
+	bytes("\020");
+	bytes(root);
+	bytes("/alpha\r\r");
 
 	/* Find on the left; Escape returns to the folder. */
 	bytes("\033[D/cha");
