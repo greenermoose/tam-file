@@ -21,7 +21,7 @@ the menus, the help and `--binds`.
 | `Ctrl+P` | type a path |
 | `Ctrl+F`, `/` | find: the list narrows as you type |
 | `n` `N` | next and previous match |
-| `Ctrl+S` | sort by name, natural, size, mtime, extension |
+| `a`, `s`, `c`, `u` | sort by Name, Size, Created, or Updated (three-way toggle: ascending → descending → Name ascending) |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
 | `g`, `Ctrl+G` | help; in a prompt or menu, where `g` is text, `Ctrl+G` |
 | `Ctrl+E` | commands |
@@ -50,8 +50,9 @@ now `Enter`. The menu still has Go to the parent folder.
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.
 
-`Ctrl+S` and `Ctrl+P` differ from the shared standard, where they mean
-save and pause. They are unchanged from 0.2.6.
+`Ctrl+P` differs from the shared standard, where it means pause. It is
+unchanged from 0.2.6. `Ctrl+S` was replaced in 0.3.13 by plain `a`, `s`,
+`c` and `u`.
 
 ## Mouse
 

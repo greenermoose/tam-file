@@ -3,10 +3,16 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W23
+Updated: 2026-12-28, with W24
 
 
 STATE
+
+  0.3.13 on dev (W24): center pane shows Name, Size, Created and Updated in
+  columns with clickable sort headers and ascending/descending indicators,
+  non-file type labels (<dir>, <link>, <broken>, <pipe>, <sock>, <dev>),
+  statx birth time, and 15 50 35 default pane ratios. Needs libtam 0.53.0.
+  Installed in ~/.local/bin.
 
   0.3.12 on dev (W23): shorter rebuilds. The program is unchanged. Not
   installed.

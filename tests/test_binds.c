@@ -45,6 +45,11 @@ int main(void)
 	assert(!strstr(s, "g g") && !strstr(s, "\tG\t") && !strstr(s, "\tShift+g\t"));
 	assert(!strstr(s, "\th\t") && !strstr(s, "\tl\t"));
 	assert(strstr(s, "\tj\tdown\t") && strstr(s, "\tk\tup\t"));
+	assert(strstr(s, "Browser\ta\tsort-name\t"));
+	assert(strstr(s, "Browser\ts\tsort-size\t"));
+	assert(strstr(s, "Browser\tc\tsort-created\t"));
+	assert(strstr(s, "Browser\tu\tsort-updated\t"));
+	assert(!strstr(s, "Ctrl+S"));
 	assert(strstr(s, "Browser\tCtrl+E\texecute\t"));
 	free(s);
 

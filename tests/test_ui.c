@@ -292,8 +292,9 @@ static void columns(void)
 	/* The folder shown is chosen on the left, below "..". */
 	check(strcmp(chosen(LEFT), strrchr(root, '/') + 1) == 0);
 	check(tf_browser_get(&ui.browsers[LEFT], 0)->up && row_in(LEFT, "..") == 1);
-	/* Its contents are in the center, with no row for the way up. */
-	check(row_in(CENTER, "> alpha/") == 1 && !in(CENTER, ".."));
+	/* Its contents are in the center, below the column header. */
+	check(row_in(CENTER, "Name") == 1);
+	check(row_in(CENTER, "> alpha/") == 2 && !in(CENTER, ".."));
 	check(in(CENTER, "notes.md") && in(CENTER, "to-file@"));
 	check(!in(CENTER, "hidden") && shown("1/10   sort: name"));
 	/* The chosen entry's details are on the right. */
@@ -382,9 +383,10 @@ static void left_keys(void)
 	bytes("\033");
 	check(at("alpha") && in(LEFT, "bravo/") && in(LEFT, "> alpha/"));
 	/* Sorting keeps it too. */
-	bytes("\023\023");
+	bytes("\005Change the sort order\r\005Change the sort order\r");
 	check(at("alpha") && row_in(LEFT, "..") == 1);
-	bytes("\023\023\023");
+	bytes("\005Change the sort order\r\005Change the sort order\r"
+	      "\005Change the sort order\r\005Change the sort order\r");
 	stop();
 }
 
@@ -453,12 +455,12 @@ static void center_keys(void)
 	check(in(CENTER, "> file39"));
 	bytes("\005parent\r");
 
-	/* Sorting: natural order puts 2 before 10. */
+	/* Sorting: natural order puts 2 before 10 (via Commands menu). */
 	check(row_in(CENTER, "image10.png") < row_in(CENTER, "image2.png"));
-	bytes("\023");
+	bytes("\005Change the sort order\r");
 	check(shown("sort: natural"));
 	check(row_in(CENTER, "image2.png") < row_in(CENTER, "image10.png"));
-	bytes("\023\023\023\023");
+	bytes("a");
 	check(shown("sort: name"));
 
 	/* Find narrows as it is typed; Enter keeps it with the folder. */
@@ -851,6 +853,134 @@ static void unreadable(void)
 	check(chmod(path, 0700) == 0);
 }
 
+static void table_and_sort(void)
+{
+	start(NULL);
+	/* Widen so all four columns (Name, Size, Created, Updated) fit. */
+	check(tam_tui_resize(tui, ROWS, 120) == 0);
+	settle();
+	/* Read cells directly at width 120 via tam_tui_hit / row search. */
+	tam_tui_hit_t hit;
+	int size_col = -1, created_col = -1, updated_col = -1, name_col = -1;
+	for (int c = 0; c < 120; c++) {
+		if (!tam_tui_hit(tui, 1, c, &hit) ||
+		    hit.kind != TAM_TUI_HIT_ACTION)
+			continue;
+		if (strcmp(hit.action, "sort-name") == 0 && name_col < 0)
+			name_col = c;
+		else if (strcmp(hit.action, "sort-size") == 0 && size_col < 0)
+			size_col = c;
+		else if (strcmp(hit.action, "sort-created") == 0 &&
+		         created_col < 0)
+			created_col = c;
+		else if (strcmp(hit.action, "sort-updated") == 0 &&
+		         updated_col < 0)
+			updated_col = c;
+	}
+	check(name_col >= 0 && size_col > name_col &&
+	      created_col > size_col && updated_col > created_col);
+
+	/* Verify non-file labels and file sizes appear in the center pane. */
+	char line[120 * 4 + 1];
+	bool saw_dir = false, saw_link = false, saw_broken = false,
+	     saw_kib = false;
+	for (int r = 2; r < ROWS - 1; r++) {
+		size_t len = 0;
+		line[0] = '\0';
+		for (int c = 0; c < 120; c++) {
+			tam_tui_cell_t cell;
+			if (!tam_tui_cell(tui, r, c, &cell))
+				break;
+			len += (size_t)snprintf(line + len, sizeof line - len,
+			                        "%s", cell.text);
+			if (len >= sizeof line)
+				break;
+		}
+		if (strstr(line, "alpha/") && strstr(line, "<dir>"))
+			saw_dir = true;
+		if (strstr(line, "to-file@") && strstr(line, "<link>"))
+			saw_link = true;
+		if (strstr(line, "to-nothing@") && strstr(line, "<broken>"))
+			saw_broken = true;
+		if (strstr(line, "report.pdf") && strstr(line, "82.0 KiB"))
+			saw_kib = true;
+	}
+	check(saw_dir && saw_link && saw_broken && saw_kib);
+
+	/* Click Size header: 3-way toggle (asc -> desc -> default Name asc). */
+	mouse(LEFT_CLICK, 1, size_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_SIZE &&
+	      !ui.browsers[CENTER].sort_desc);
+	check(strcmp(tf_browser_get(&ui.browsers[CENTER], 0)->name, "alpha") == 0);
+	check(strcmp(tf_browser_get(&ui.browsers[CENTER], 3)->name,
+	             "image10.png") == 0);
+
+	mouse(LEFT_CLICK, 1, size_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_SIZE &&
+	      ui.browsers[CENTER].sort_desc);
+	check(strcmp(tf_browser_get(&ui.browsers[CENTER], 3)->name,
+	             "report.pdf") == 0);
+
+	mouse(LEFT_CLICK, 1, size_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	/* Plain keys a/s/c/u use the same 3-way toggle; Ctrl+S is unbound. */
+	bytes("\023");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+	bytes("s");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_SIZE &&
+	      !ui.browsers[CENTER].sort_desc);
+	bytes("s");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_SIZE &&
+	      ui.browsers[CENTER].sort_desc);
+	bytes("s");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	bytes("c");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_CREATED &&
+	      !ui.browsers[CENTER].sort_desc);
+	bytes("c");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_CREATED &&
+	      ui.browsers[CENTER].sort_desc);
+	bytes("c");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	bytes("u");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_MTIME &&
+	      !ui.browsers[CENTER].sort_desc);
+	bytes("u");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_MTIME &&
+	      ui.browsers[CENTER].sort_desc);
+	bytes("u");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	/* Click Created and Updated headers. */
+	mouse(LEFT_CLICK, 1, created_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_CREATED &&
+	      !ui.browsers[CENTER].sort_desc);
+	mouse(LEFT_CLICK, 1, updated_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_MTIME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	/* Name header / key 'a': ascending -> descending -> ascending. */
+	mouse(LEFT_CLICK, 1, name_col);
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+	bytes("a");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      ui.browsers[CENTER].sort_desc);
+	bytes("a");
+	check(ui.browsers[CENTER].sort_mode == TF_SORT_NAME &&
+	      !ui.browsers[CENTER].sort_desc);
+
+	stop();
+}
+
 static void rebound(void)
 {
 	start("[bindings]\nquit=Ctrl+X\nsort=j\n");
@@ -903,6 +1033,7 @@ int main(void)
 	other_clicks();
 	opening();
 	unreadable();
+	table_and_sort();
 	rebound();
 
 	char command[PATH_MAX * 2];

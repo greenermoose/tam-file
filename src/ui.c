@@ -3,10 +3,12 @@
 #include "opener.h"
 
 #include <errno.h>
+#include <langinfo.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef TAM_FILE_VERSION
@@ -16,6 +18,13 @@
 /* Entries read at once before drawing, so that an ordinary folder appears
  * whole and only a large one fills in. */
 #define FIRST_READ 1024
+
+enum {
+	TF_ROLE_HEADER = TAM_TUI_ROLE_PROGRAM,
+	TF_ROLE_HEADER_SORT,
+	TF_ROLE_SORT_COL,
+	TF_ROLE_DIR
+};
 
 /* ---- Paths ---------------------------------------------------------- */
 
@@ -119,6 +128,7 @@ static void save_state(struct tf_ui *ui, int column)
 		ui->saved_count++;
 	}
 	ui->saved[i].sort_mode = browser->sort_mode;
+	ui->saved[i].sort_desc = browser->sort_desc;
 	if (column == TF_CENTER)
 		snprintf(ui->saved[i].filter, sizeof ui->saved[i].filter,
 		         "%s", browser->filter);
@@ -131,7 +141,8 @@ static void restore_state(struct tf_ui *ui, int column)
 		ui->saved_count;
 	if (i == ui->saved_count)
 		return;
-	tf_browser_set_sort(browser, ui->saved[i].sort_mode);
+	tf_browser_set_sort_dir(browser, ui->saved[i].sort_mode,
+	                        ui->saved[i].sort_desc);
 	if (column == TF_CENTER)
 		tf_browser_set_filter(browser, ui->saved[i].filter);
 }
@@ -380,6 +391,94 @@ void tf_ui_message(struct tf_ui *ui, const char *text, bool error)
 	ui->error = error;
 }
 
+static bool use_unicode(const struct tf_ui *ui)
+{
+	if (ui->cfg->borders == TF_BORDERS_ASCII)
+		return false;
+	if (ui->cfg->borders == TF_BORDERS_UNICODE)
+		return true;
+	const char *cs = nl_langinfo(CODESET);
+	return cs && (strcmp(cs, "UTF-8") == 0 || strcmp(cs, "utf8") == 0);
+}
+
+static const char *sort_arrow(const struct tf_ui *ui, bool desc)
+{
+	if (use_unicode(ui))
+		return desc ? "\xe2\x96\xbc" : "\xe2\x96\xb2";
+	return desc ? "v" : "^";
+}
+
+static void format_size(const struct tf_browser_entry *entry,
+                        char *out, size_t cap)
+{
+	static const char *const units[] = { "KiB", "MiB", "GiB", "TiB" };
+	switch (entry->kind) {
+	case TF_ENTRY_DIRECTORY:
+		snprintf(out, cap, "<dir>");
+		return;
+	case TF_ENTRY_SYMLINK:
+		snprintf(out, cap, "%s",
+		         entry->broken_link ? "<broken>" : "<link>");
+		return;
+	case TF_ENTRY_FIFO:
+		snprintf(out, cap, "<pipe>");
+		return;
+	case TF_ENTRY_SOCKET:
+		snprintf(out, cap, "<sock>");
+		return;
+	case TF_ENTRY_DEVICE:
+		snprintf(out, cap, "<dev>");
+		return;
+	case TF_ENTRY_OTHER:
+		snprintf(out, cap, "<other>");
+		return;
+	case TF_ENTRY_FILE:
+		break;
+	}
+	off_t sz = entry->size < 0 ? 0 : entry->size;
+	if (sz < 1024) {
+		snprintf(out, cap, "%d B", (int)sz);
+		return;
+	}
+	double value = (double)sz;
+	int unit = -1;
+	do {
+		value /= 1024;
+		unit++;
+	} while (value >= 1024 && unit < 3);
+	snprintf(out, cap, "%.1f %s", value, units[unit]);
+}
+
+static void format_date(const struct tf_ui *ui, time_t when, bool valid,
+                        bool with_time, char *out, size_t cap)
+{
+	const char *none = use_unicode(ui) ? "\xe2\x80\x94" : "-";
+	const char *fmt = with_time ? "%Y-%m-%d %H:%M" : "%Y-%m-%d";
+	struct tm tm_val;
+	if (!valid || !localtime_r(&when, &tm_val) ||
+	    strftime(out, cap, fmt, &tm_val) == 0)
+		snprintf(out, cap, "%s", none);
+}
+
+static int entry_role(const struct tf_browser_entry *entry)
+{
+	switch (entry->kind) {
+	case TF_ENTRY_DIRECTORY:
+		return TF_ROLE_DIR;
+	case TF_ENTRY_SYMLINK:
+		return entry->broken_link ? TAM_TUI_ROLE_ERROR :
+		                            TAM_TUI_ROLE_DIM;
+	case TF_ENTRY_FIFO:
+	case TF_ENTRY_SOCKET:
+	case TF_ENTRY_DEVICE:
+	case TF_ENTRY_OTHER:
+		return TAM_TUI_ROLE_DIM;
+	case TF_ENTRY_FILE:
+	default:
+		return TAM_TUI_ROLE_TEXT;
+	}
+}
+
 static size_t pane_count(void *ctx)
 {
 	const struct tf_pane *pane = ctx;
@@ -402,10 +501,30 @@ static void pane_row(void *ctx, size_t index, tam_tui_row_t *out)
 	snprintf(pane->cell, sizeof pane->cell, "%s%s%s", top, entry->name,
 	         sign);
 	out->cells[0] = pane->cell;
+	if (pane->column == TF_CENTER) {
+		format_size(entry, pane->size, sizeof pane->size);
+		format_date(ui, entry->btime, entry->has_btime, pane->show_time,
+		            pane->created, sizeof pane->created);
+		format_date(ui, entry->mtime, entry->mtime != 0, pane->show_time,
+		            pane->updated, sizeof pane->updated);
+		out->cells[1] = pane->size;
+		out->cells[2] = pane->created;
+		out->cells[3] = pane->updated;
+		out->role = entry_role(entry);
+	}
 	if (is_shown(ui, pane->column, entry)) {
 		out->role = TAM_TUI_ROLE_ACCENT;
 		out->marked = ui->locked[pane->column];
 	}
+}
+
+static void header_label(const struct tf_ui *ui, const char *base,
+                         bool active, bool desc, char *out, size_t cap)
+{
+	if (active)
+		snprintf(out, cap, "%s %s", base, sort_arrow(ui, desc));
+	else
+		snprintf(out, cap, "%s", base);
 }
 
 static void draw_list(struct tf_ui *ui, int column, tam_tui_rect_t area)
@@ -413,18 +532,59 @@ static void draw_list(struct tf_ui *ui, int column, tam_tui_rect_t area)
 	const struct tf_browser *browser = &ui->browsers[column];
 	if (area.cols <= 0 || area.rows <= 0)
 		return;
-	if (column == TF_CENTER && browser->complete && browser->count == 0) {
-		tam_tui_put(ui->tui, area, 0, 2, browser->failed ?
-		            browser->error : browser->skipped_hidden ?
-		            "Only hidden files" : "Empty folder", TAM_TUI_NUL,
-		            browser->failed ? TAM_TUI_ROLE_ERROR :
-		            TAM_TUI_ROLE_DIM);
-		return;
-	}
 	/* The way up stays in view however long the list is. */
 	ui->lists[column].fixed = tf_browser_up_rows(browser);
 	ui->panes[column].ui = ui;
 	ui->panes[column].column = column;
+
+	if (column == TF_CENTER) {
+		char hdr[4][24];
+		bool s_name = browser->sort_mode == TF_SORT_NAME ||
+		              browser->sort_mode == TF_SORT_NATURAL;
+		bool s_size = browser->sort_mode == TF_SORT_SIZE;
+		bool s_created = browser->sort_mode == TF_SORT_CREATED;
+		bool s_updated = browser->sort_mode == TF_SORT_MTIME;
+		bool with_time = area.cols >= 76;
+		ui->panes[column].show_time = with_time;
+		int date_min = with_time ? 18 : 12;
+		int size_min = with_time ? 11 : 10;
+		header_label(ui, "Name", s_name, browser->sort_desc,
+		             hdr[0], sizeof hdr[0]);
+		header_label(ui, "Size", s_size, browser->sort_desc,
+		             hdr[1], sizeof hdr[1]);
+		header_label(ui, "Created", s_created, browser->sort_desc,
+		             hdr[2], sizeof hdr[2]);
+		header_label(ui, "Updated", s_updated, browser->sort_desc,
+		             hdr[3], sizeof hdr[3]);
+		const tam_tui_column_t cols[4] = {
+			{ { 12, 1, 4 }, false, hdr[0], "sort-name",
+			  s_name ? TF_ROLE_HEADER_SORT : TF_ROLE_HEADER,
+			  s_name ? TF_ROLE_SORT_COL : 0 },
+			{ { size_min, 0, 3 }, true, hdr[1], "sort-size",
+			  s_size ? TF_ROLE_HEADER_SORT : TF_ROLE_HEADER,
+			  s_size ? TF_ROLE_SORT_COL : 0 },
+			{ { date_min, 0, 1 }, true, hdr[2], "sort-created",
+			  s_created ? TF_ROLE_HEADER_SORT : TF_ROLE_HEADER,
+			  s_created ? TF_ROLE_SORT_COL : 0 },
+			{ { date_min, 0, 2 }, true, hdr[3], "sort-updated",
+			  s_updated ? TF_ROLE_HEADER_SORT : TF_ROLE_HEADER,
+			  s_updated ? TF_ROLE_SORT_COL : 0 },
+		};
+		const tam_tui_list_model_t model = {
+			pane_count, pane_row, &ui->panes[column], cols, 4
+		};
+		tam_tui_list_draw(ui->tui, area, &ui->lists[column], &model,
+		                  ui->active == column);
+		if (browser->complete && browser->count == 0 && area.rows > 1) {
+			tam_tui_put(ui->tui, area, 1, 2, browser->failed ?
+			            browser->error : browser->skipped_hidden ?
+			            "Only hidden files" : "Empty folder",
+			            TAM_TUI_NUL, browser->failed ?
+			            TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_DIM);
+		}
+		return;
+	}
+
 	const tam_tui_list_model_t model = {
 		pane_count, pane_row, &ui->panes[column], NULL, 0
 	};
@@ -542,9 +702,10 @@ static void describe_state(const struct tf_ui *ui, char *out, size_t cap)
 		/* The row for the folder itself is not one of the entries. */
 		size_t up = tf_browser_up_rows(browser);
 		size_t count = browser->visible_count - up;
-		n = snprintf(out, cap, "%zu/%zu   sort: %s",
+		n = snprintf(out, cap, "%zu/%zu   sort: %s %s",
 		             count ? ui->lists[ui->active].current + 1 - up : 0,
-		             count, tf_browser_sort_name(browser->sort_mode));
+		             count, tf_browser_sort_name(browser->sort_mode),
+		             sort_arrow(ui, browser->sort_desc));
 		if (n > 0 && *browser->filter && (size_t)n < cap) {
 			len = (size_t)n;
 			n = snprintf(out + len, cap - len, "   find: %s",
@@ -617,6 +778,38 @@ int tf_ui_draw(struct tf_ui *ui)
 /* Highlight and borders from theme.ini; "reverse" is the library's own. */
 static void apply_theme(struct tf_ui *ui)
 {
+	/* Table header, active sort column, and directory roles. */
+	static const tam_tui_style_t header[3] = {
+		{ 250, 236, TAM_TUI_BOLD },
+		{ 7, 0, TAM_TUI_BOLD | TAM_TUI_UNDERLINE },
+		{ -1, -1, TAM_TUI_UNDERLINE },
+	};
+	static const tam_tui_style_t header_sort[3] = {
+		{ 16, 75, TAM_TUI_BOLD },
+		{ 0, 6, TAM_TUI_BOLD },
+		{ -1, -1, TAM_TUI_BOLD | TAM_TUI_REVERSE },
+	};
+	static const tam_tui_style_t sort_col[3] = {
+		{ 153, 235, 0 },
+		{ 6, -1, 0 },
+		{ -1, -1, TAM_TUI_BOLD },
+	};
+	static const tam_tui_style_t dir_style[3] = {
+		{ 75, -1, TAM_TUI_BOLD },
+		{ 4, -1, TAM_TUI_BOLD },
+		{ -1, -1, TAM_TUI_BOLD },
+	};
+	for (tam_tui_colors_t set = TAM_TUI_COLORS_256;
+	     set <= TAM_TUI_COLORS_NONE; set++) {
+		int idx = (int)set - (int)TAM_TUI_COLORS_256;
+		(void)tam_tui_style(ui->tui, set, TF_ROLE_HEADER, header[idx]);
+		(void)tam_tui_style(ui->tui, set, TF_ROLE_HEADER_SORT,
+		                    header_sort[idx]);
+		(void)tam_tui_style(ui->tui, set, TF_ROLE_SORT_COL,
+		                    sort_col[idx]);
+		(void)tam_tui_style(ui->tui, set, TF_ROLE_DIR, dir_style[idx]);
+	}
+
 	tam_tui_style_t style = { -1, -1, 0 };
 	switch (ui->cfg->highlight) {
 	case TF_HIGHLIGHT_REVERSE:
@@ -818,21 +1011,34 @@ static void find_step(struct tf_ui *ui, int direction)
 	follow(ui);
 }
 
-static void change_sort(struct tf_ui *ui)
+static void apply_sort(struct tf_ui *ui, int column, enum tf_sort_mode mode,
+                       bool toggle, bool reverse_only)
 {
-	int column = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
 	struct tf_browser *browser = &ui->browsers[column];
 	const struct tf_browser_entry *entry = chosen(ui, column);
 	char name[NAME_MAX + 1] = "";
 	bool up = entry && entry->up;
 	if (entry && !up)
 		snprintf(name, sizeof name, "%s", entry->name);
-	tf_browser_set_sort(browser, (enum tf_sort_mode)
-	                    ((browser->sort_mode + 1) % TF_SORT_COUNT));
+	if (reverse_only)
+		tf_browser_set_sort_dir(browser, browser->sort_mode,
+		                        !browser->sort_desc);
+	else if (toggle)
+		tf_browser_toggle_sort(browser, mode);
+	else
+		tf_browser_set_sort(browser, mode);
 	save_state(ui, column);
 	if (!up)
 		choose(ui, column, name);
 	follow(ui);
+}
+
+static void change_sort(struct tf_ui *ui)
+{
+	int column = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
+	enum tf_sort_mode next = (enum tf_sort_mode)
+		((ui->browsers[column].sort_mode + 1) % TF_SORT_COUNT);
+	apply_sort(ui, column, next, false, false);
 }
 
 /* Escape with nothing in front: the file's lock goes first, then the
@@ -903,6 +1109,17 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 		history_back(ui);
 	} else if (strcmp(id, "sort") == 0) {
 		change_sort(ui);
+	} else if (strcmp(id, "sort-name") == 0) {
+		apply_sort(ui, TF_CENTER, TF_SORT_NAME, true, false);
+	} else if (strcmp(id, "sort-size") == 0) {
+		apply_sort(ui, TF_CENTER, TF_SORT_SIZE, true, false);
+	} else if (strcmp(id, "sort-created") == 0) {
+		apply_sort(ui, TF_CENTER, TF_SORT_CREATED, true, false);
+	} else if (strcmp(id, "sort-updated") == 0) {
+		apply_sort(ui, TF_CENTER, TF_SORT_MTIME, true, false);
+	} else if (strcmp(id, "sort-reverse") == 0) {
+		int col = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
+		apply_sort(ui, col, ui->browsers[col].sort_mode, false, true);
 	} else if (strcmp(id, "update") == 0) {
 		refresh(ui);
 		tf_ui_message(ui, "Folder refreshed", false);

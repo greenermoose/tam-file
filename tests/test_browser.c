@@ -48,6 +48,12 @@ int main(void)
 	check(snprintf(path, sizeof path, "%s/zeta", dir) < (int)sizeof path,
 	      "zeta path fits");
 	check(symlink("bravo", path) == 0, "create zeta symlink");
+	check(snprintf(path, sizeof path, "%s/broken", dir) < (int)sizeof path,
+	      "broken path fits");
+	check(symlink("missing-target", path) == 0, "create broken symlink");
+	check(snprintf(path, sizeof path, "%s/pipe", dir) < (int)sizeof path,
+	      "pipe path fits");
+	check(mkfifo(path, 0600) == 0, "create pipe fifo");
 
 	struct tf_browser browser;
 	memset(&browser, 0, sizeof browser);
@@ -55,21 +61,58 @@ int main(void)
 	      "start hidden=false scan");
 	scan(&browser);
 	check(!browser.failed, "hidden=false scan succeeds");
-	check(browser.count == 3, "hidden entry excluded");
+	check(browser.count == 5, "hidden entry excluded");
 	check(tf_browser_get(&browser, 0)->kind == TF_ENTRY_DIRECTORY,
 	      "directories sort before files");
 	check(strcmp(tf_browser_get(&browser, 0)->name, "alpha") == 0,
 	      "alphabetical first entry");
 	check(tf_browser_get(&browser, 1)->kind == TF_ENTRY_FILE,
 	      "bravo is a regular file");
-	check(tf_browser_get(&browser, 2)->kind == TF_ENTRY_SYMLINK,
-	      "zeta is an lstat symlink");
+	check(tf_browser_get(&browser, 2)->kind == TF_ENTRY_SYMLINK &&
+	      tf_browser_get(&browser, 2)->broken_link,
+	      "broken is a broken symlink");
+	check(tf_browser_get(&browser, 3)->kind == TF_ENTRY_FIFO,
+	      "pipe is a fifo");
+	check(tf_browser_get(&browser, 4)->kind == TF_ENTRY_SYMLINK &&
+	      !tf_browser_get(&browser, 4)->broken_link,
+	      "zeta is a valid symlink");
+
+	/* Size sort puts regular files before non-file entries, and toggling
+	 * cycles ascending -> descending -> default (name ascending). */
+	tf_browser_set_sort(&browser, TF_SORT_SIZE);
+	check(browser.sort_desc, "size sort defaults to descending");
+	check(strcmp(tf_browser_get(&browser, 0)->name, "alpha") == 0,
+	      "directory stays first under size sort");
+	check(strcmp(tf_browser_get(&browser, 1)->name, "bravo") == 0,
+	      "regular file sorts before non-files under size sort");
+	tf_browser_toggle_sort(&browser, TF_SORT_NAME);
+	check(browser.sort_mode == TF_SORT_NAME && !browser.sort_desc,
+	      "toggle to name starts ascending");
+	tf_browser_toggle_sort(&browser, TF_SORT_NAME);
+	check(browser.sort_mode == TF_SORT_NAME && browser.sort_desc,
+	      "second toggle reverses name sort");
+	check(strcmp(tf_browser_get(&browser, 1)->name, "zeta") == 0,
+	      "descending name sort puts zeta first among non-dirs");
+	tf_browser_toggle_sort(&browser, TF_SORT_NAME);
+	check(browser.sort_mode == TF_SORT_NAME && !browser.sort_desc,
+	      "third toggle returns name sort to ascending");
+	tf_browser_toggle_sort(&browser, TF_SORT_SIZE);
+	check(browser.sort_mode == TF_SORT_SIZE && !browser.sort_desc,
+	      "first size toggle sorts ascending");
+	tf_browser_toggle_sort(&browser, TF_SORT_SIZE);
+	check(browser.sort_mode == TF_SORT_SIZE && browser.sort_desc,
+	      "second size toggle sorts descending");
+	tf_browser_toggle_sort(&browser, TF_SORT_SIZE);
+	check(browser.sort_mode == TF_SORT_NAME && !browser.sort_desc,
+	      "third size toggle returns to default name ascending");
+	tf_browser_set_sort(&browser, TF_SORT_CREATED);
+	check(browser.sort_desc, "created sort defaults to descending");
 
 	tf_browser_cancel(&browser);
 	check(tf_browser_start(&browser, dir, true) == 0,
 	      "start hidden=true scan");
 	scan(&browser);
-	check(browser.count == 4, "hidden entry included");
+	check(browser.count == 6, "hidden entry included");
 	bool saw_hidden = false;
 	for (size_t i = 0; i < browser.count; i++)
 		if (strcmp(browser.entries[i].name, ".hidden") == 0)
@@ -223,6 +266,12 @@ int main(void)
 	check(snprintf(path, sizeof path, "%s/.hidden", dir) < (int)sizeof path,
 	      "hidden cleanup path fits");
 	check(unlink(path) == 0, "remove hidden file");
+	check(snprintf(path, sizeof path, "%s/pipe", dir) < (int)sizeof path,
+	      "pipe cleanup path fits");
+	check(unlink(path) == 0, "remove pipe");
+	check(snprintf(path, sizeof path, "%s/broken", dir) < (int)sizeof path,
+	      "broken cleanup path fits");
+	check(unlink(path) == 0, "remove broken symlink");
 	check(snprintf(path, sizeof path, "%s/zeta", dir) < (int)sizeof path,
 	      "symlink cleanup path fits");
 	check(unlink(path) == 0, "remove symlink");

@@ -39,7 +39,11 @@ struct tf_ui;
 struct tf_pane {
 	const struct tf_ui *ui;
 	int column;
+	bool show_time;
 	char cell[NAME_MAX + 3]; /* "/", the name, a sign and NUL */
+	char size[16];
+	char created[24];
+	char updated[24];
 };
 
 struct tf_ui {
@@ -69,6 +73,7 @@ struct tf_ui {
 	struct {
 		char path[PATH_MAX];
 		enum tf_sort_mode sort_mode;
+		bool sort_desc;
 		char filter[128];
 	} saved[32];
 	size_t saved_count;

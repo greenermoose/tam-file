@@ -17,8 +17,8 @@
 #include <tam.h>
 #include <tam_uni.h>
 #include <tam_tty.h>
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 50
-#error "tam-file needs libtam 0.50.0 or later"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 53
+#error "tam-file needs libtam 0.53.0 or later"
 #endif
 #include <unistd.h>
 

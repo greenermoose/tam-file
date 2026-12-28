@@ -144,11 +144,11 @@ int main(int argc, char **argv)
 	expect("\033[?1000h");
 	expect("\033[?1003h");
 	expect("QQQQ/");
-	/* The pointer chooses QQQQ in the center and a click moves into it;
-	 * then a click on ".." on the left goes up again. */
-	type("\033[<35;25;3M");
+	/* The pointer chooses QQQQ in the center (row 4 below the header) and
+	 * a click moves into it; then a click on ".." on the left goes up. */
+	type("\033[<35;25;4M");
 	expect("> QQQQ/");
-	type("\033[<0;25;3M\033[<0;25;3m");
+	type("\033[<0;25;4M\033[<0;25;4m");
 	expect("ZEBRA");
 	type("\033[<35;5;2M");
 	expect("> ..");
@@ -164,7 +164,7 @@ int main(int argc, char **argv)
 
 	/* Opening a file. The other program gets the terminal as a shell would
 	 * give it, and the window changes size while it runs. */
-	type("\033[<35;25;3M");
+	type("\033[<35;25;4M");
 	expect("> QQQQ/");
 	type("\r");
 	expect("> ZEBRA");
