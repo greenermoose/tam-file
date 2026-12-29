@@ -21,11 +21,14 @@ the menus, the help and `--binds`.
 | `Ctrl+P` | type a path |
 | `Ctrl+F`, `/` | find: the list narrows as you type |
 | `n` `N` | next and previous match |
+| `Ctrl+C`, `Ctrl+X` | copy, or cut to move, the chosen entry |
+| `Ctrl+V` | paste into the folder on show; asks before replacing a file |
+| `F2` | rename; on the Linux console use Rename in the menu |
 | `a`, `s`, `c`, `u` | sort by Name, Size, Created, or Updated (three-way toggle: ascending → descending → Name ascending) |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
 | `g`, `Ctrl+G` | help; in a prompt or menu, where `g` is text, `Ctrl+G` |
 | `Ctrl+E` | commands |
-| `Escape` | close a box, prompt or error; otherwise unlock. Never quits |
+| `Escape` | close a box, prompt or error; else ask to stop a copy; else unlock. Never quits |
 | `q`, `Ctrl+Q` | quit |
 
 On the left the arrows bring up each folder's contents as they move. The
@@ -54,6 +57,21 @@ that is accepted stays with its folder until the text is erased.
 unchanged from 0.2.6. `Ctrl+S` was replaced in 0.3.13 by plain `a`, `s`,
 `c` and `u`.
 
+## Copy, move and rename (0.3.14)
+
+One entry and one job at a time. Progress and `[ Stop ]` are on the bottom
+row, and Stop the copy or move is in the menu. Quitting while a job runs
+asks first; closing the terminal stops it.
+
+A folder is never replaced, or used to replace. A copy is made under a
+hidden `.tam-file-part-` name and renamed into place when whole, so a
+killed computer can leave such a part behind but never a half file under
+the real name. A move to another filesystem removes each original only
+after its copy has been read back and found the same.
+
+`F2` does not work on the Linux console yet: `libtam` does not read the
+sequence the console sends.
+
 ## Mouse
 
 The pointer chooses the row it is over, and the next column shows it:
@@ -79,8 +97,7 @@ list under the pointer. The words on the bottom row, menu entries and
 
 ## Planned with later phases
 
-- `Ctrl+F` find, `Ctrl+A` select all, `Ctrl+C` copy, `Ctrl+X` cut,
-  `Ctrl+V` paste and `Ctrl+E` the named-command palette (PH02-PH03).
+- `Ctrl+A` select all and copying several entries at once (PH03).
 - `Ctrl+P` pauses a foreground child and `Ctrl+\` interrupts it when
   external previewers and search tools run (PH04).
 - Prefix hints (`c`, `d`, `z`) appear only when a user binds chords

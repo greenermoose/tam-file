@@ -201,6 +201,20 @@ int main(int argc, char **argv)
 		fail("cannot resize");
 	expect("Ctrl+E Commands");
 
+	/* Copy a file into another folder: the end of the job wakes the
+	 * program without a key. */
+	type("\003");
+	expect("Copied ZEBRA");
+	char into[PATH_MAX + 16];
+	snprintf(into, sizeof into, "\020\025%s/AAAA\r", dir);
+	type(into);
+	expect("Empty folder");
+	type("\026");
+	expect("> ZEBRA"); /* the pasted file, chosen */
+	snprintf(inner, sizeof inner, "%s/AAAA/ZEBRA", dir);
+	if (access(inner, F_OK) != 0)
+		fail("nothing was pasted");
+
 	/* A running tam-file takes a new key when told to reload. */
 	char file[PATH_MAX + 64];
 	snprintf(file, sizeof file, "%s/tamlinux", config);

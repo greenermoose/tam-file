@@ -981,6 +981,141 @@ static void table_and_sort(void)
 	stop();
 }
 
+/* Wait for the copy or move under way, as the program's loop does. */
+static void finish_job(void)
+{
+	while (ui.job.pid > 0)
+		tf_ui_job_step(&ui);
+	settle();
+}
+
+static bool there(const char *name)
+{
+	char p[PATH_MAX];
+	struct stat st;
+	snprintf(p, sizeof p, "%s/%s", root, name);
+	return lstat(p, &st) == 0;
+}
+
+static off_t size_of(const char *name)
+{
+	char p[PATH_MAX];
+	struct stat st;
+	snprintf(p, sizeof p, "%s/%s", root, name);
+	return lstat(p, &st) == 0 ? st.st_size : -1;
+}
+
+static void visit(const char *name)
+{
+	char p[PATH_MAX + 2];
+	snprintf(p, sizeof p, "%s/%s\r", root, name);
+	bytes("\020");
+	for (int i = 0; i < 400; i++)
+		bytes("\177");
+	bytes(p);
+}
+
+#define COPY "\003"
+#define CUT "\030"
+#define PASTE "\026"
+#define RENAME "\033OQ"
+
+static void file_actions(void)
+{
+	make_dir("work");
+	make_dir("work/from");
+	make_dir("work/to");
+	make_text("work/from/one", "one", 1);
+	make_text("work/from/two", "two", 3);
+	make_text("work/to/two", "other", 1);
+	start(NULL);
+
+	/* Copy and paste; the source stays. */
+	visit("work/from");
+	hover(CENTER, "one");
+	bytes(COPY);
+	check(shown("Copied one"));
+	bytes(PASTE);
+	check(shown("already in this folder"));
+	visit("work/to");
+	bytes(PASTE);
+	check(ui.job.pid > 0 && shown("Copying"));
+	finish_job();
+	check(shown("Copied one") && there("work/to/one"));
+	check(there("work/from/one") && strcmp(chosen(CENTER), "one") == 0);
+
+	/* A file is there: No leaves it, Yes replaces it. */
+	visit("work/from");
+	hover(CENTER, "two");
+	bytes(COPY);
+	visit("work/to");
+	off_t old = size_of("work/to/two");
+	bytes(PASTE);
+	check(shown("Replace two?") && ui.job.pid == 0);
+	bytes("\r"); /* No is marked */
+	check(size_of("work/to/two") == old && ui.job.pid == 0);
+	bytes(PASTE);
+	bytes("y");
+	finish_job();
+	check(size_of("work/to/two") == size_of("work/from/two"));
+
+	/* Cut and paste moves, and is then spent. */
+	hover(CENTER, "one");
+	bytes(CUT);
+	visit("work");
+	bytes(PASTE);
+	finish_job();
+	check(there("work/one") && !there("work/to/one"));
+	bytes(PASTE);
+	check(shown("Nothing to paste"));
+
+	/* Rename, from the prompt that starts with the old name. */
+	hover(CENTER, "one");
+	bytes(RENAME);
+	check(shown("Rename: one"));
+	bytes("-new\r");
+	check(there("work/one-new") && !there("work/one"));
+	check(strcmp(chosen(CENTER), "one-new") == 0);
+	bytes(RENAME);
+	bytes("/x\r");
+	check(shown("cannot be empty") && there("work/one-new"));
+	bytes("\033");
+	bytes(RENAME);
+	for (int i = 0; i < 20; i++)
+		bytes("\177");
+	bytes("from\r");
+	check(shown("folder is never replaced") && there("work/one-new"));
+	bytes("\033");
+
+	/* Renaming the folder on show goes with it. */
+	visit("work/to");
+	bytes("\033[Z"); /* to the left column */
+	hover(LEFT, "to/");
+	bytes(RENAME);
+	bytes("o\r");
+	check(there("work/too/two") && at("work/too"));
+
+	/* While a job runs: one at a time, and quitting asks. */
+	visit("work/from");
+	hover(CENTER, "two");
+	bytes(COPY);
+	visit("work");
+	bytes(PASTE);
+	check(ui.job.pid > 0);
+	bytes(PASTE);
+	check(shown("Wait for the copy"));
+	bytes("q");
+	check(shown("and quit?") && ui.running);
+	bytes("n");
+	check(ui.running);
+	bytes("\033");
+	check(shown("Stop the copy or move?"));
+	bytes("y");
+	finish_job();
+	check(there("work/from/two"));
+	stop();
+}
+
 static void rebound(void)
 {
 	start("[bindings]\nquit=Ctrl+X\nsort=j\n");
@@ -1035,6 +1170,7 @@ int main(void)
 	unreadable();
 	table_and_sort();
 	rebound();
+	file_actions();
 
 	char command[PATH_MAX * 2];
 	snprintf(command, sizeof command, "rm -rf -- '%s' '%s.bin'", root, root);

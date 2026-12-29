@@ -57,10 +57,10 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
 CORE_SRCS = src/config.c src/ui.c src/browser.c src/preview.c src/binds.c \
-	src/opener.c
+	src/opener.c src/ops.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_config test_browser test_preview test_ui test_binds
+TEST_NAMES = test_config test_browser test_preview test_ui test_binds test_ops
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 PTY_TEST = $(B)/tests/test_pty
 

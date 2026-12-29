@@ -20,6 +20,7 @@
 #if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 53
 #error "tam-file needs libtam 0.53.0 or later"
 #endif
+#include <sys/epoll.h>
 #include <unistd.h>
 
 #ifndef TAM_FILE_VERSION
@@ -43,8 +44,8 @@ static void usage(FILE *fp)
 			"Folders are on the left, the chosen folder's contents in the\n"
 			"center and the chosen file on the right. The pointer and the\n"
 			"arrow keys choose; a click on a folder on the left or a file in\n"
-			"the center locks it, and another click unlocks it. Opening\n"
-			"files and file operations arrive in later versions.\n");
+			"the center locks it, and another click unlocks it. Ctrl+C\n"
+			"copies, Ctrl+X cuts, Ctrl+V pastes and F2 renames.\n");
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,
@@ -119,11 +120,23 @@ static void handle(struct tf_ui *ui, tam_tui_actions_t *actions,
 		(void)tf_ui_draw(ui);
 }
 
+/* The terminal watches one descriptor besides itself: an epoll set holding
+ * the key files' watch and the job under way. */
+static void add_watch(int set, int fd)
+{
+	struct epoll_event event = { .events = EPOLLIN, .data.fd = fd };
+	if (set >= 0 && fd >= 0)
+		(void)epoll_ctl(set, EPOLL_CTL_ADD, fd, &event);
+}
+
 static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
-               int keys_fd)
+               int keys_fd, int set)
 {
 	unsigned char buf[512];
 	while (ui->running) {
+		/* Closing a job's pipe takes it out of the set; adding one that
+		 * is there already does nothing. */
+		add_watch(set, tf_ui_job_fd(ui));
 		bool loading = tf_ui_loading(ui);
 		/* 50 ms is how a lone Escape is told from a key sequence. */
 		int timeout = tam_tui_waiting(ui->tui) ? 50 : loading ? 0 : -1;
@@ -143,10 +156,11 @@ static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
 		if (n == TAM_TTY_EOF)
 			break;
 		if (n == TAM_TTY_WOKEN) {
-			if (tam_tui_keys_signaled(actions, keys_fd)) {
+			if (keys_fd >= 0 &&
+			    tam_tui_keys_signaled(actions, keys_fd))
 				reload_keys(ui, actions);
-				(void)tf_ui_draw(ui);
-			}
+			tf_ui_job_step(ui);
+			(void)tf_ui_draw(ui);
 			continue;
 		}
 		if (n == TAM_TTY_RESIZED) {
@@ -287,9 +301,13 @@ int main(int argc, char **argv)
 	(void)tf_ui_draw(&ui);
 	/* Without a watch, Commands still has Reload keys. */
 	int keys_fd = tam_tui_keys_watch(actions);
-	tam_tty_watch_fd(&tty, keys_fd);
-	int status = run(&ui, &tty, actions, keys_fd);
+	int set = epoll_create1(EPOLL_CLOEXEC);
+	add_watch(set, keys_fd);
+	tam_tty_watch_fd(&tty, set);
+	int status = run(&ui, &tty, actions, keys_fd, set);
 	tam_tty_watch_fd(&tty, -1);
+	if (set >= 0)
+		close(set);
 	if (keys_fd >= 0)
 		close(keys_fd);
 

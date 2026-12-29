@@ -67,6 +67,9 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 | **0.3.13** | Four-column center listing (Name, Size, Created, Updated) with clickable sortable headers, ascending/descending indicators, non-file type labels (`<dir>`, `<link>`, `<broken>`, `<pipe>`, `<sock>`, `<dev>`), and `15 50 35` default ratios | Built (2026-12-28); Fred's trial pending |
 | Unassigned | `--cwd-file` shell integration | Planned |
 
+0.3.14 brought the first part of PH03 forward: copy, move and rename of one
+entry ([P03](plans/P03-async-file-ops.md)).
+
 ### Phase PH03: Async file operations and task scheduler (0.4.0–0.4.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
 
 | Version | Milestone | Status |

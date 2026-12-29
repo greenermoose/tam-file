@@ -16,6 +16,7 @@
 #include "binds.h"
 #include "browser.h"
 #include "config.h"
+#include "ops.h"
 #include "preview.h"
 
 #include <limits.h>
@@ -24,7 +25,16 @@
 enum tf_prompt {
 	TF_PROMPT_NONE = 0,
 	TF_PROMPT_FIND,
-	TF_PROMPT_PATH
+	TF_PROMPT_PATH,
+	TF_PROMPT_RENAME
+};
+
+/* The question waiting for yes or no. */
+enum tf_ask {
+	TF_ASK_NOTHING = 0,
+	TF_ASK_REPLACE, /* replace a file and do `pending` */
+	TF_ASK_STOP,    /* stop the job */
+	TF_ASK_QUIT     /* stop the job and quit */
 };
 
 enum tf_column {
@@ -65,6 +75,12 @@ struct tf_ui {
 	bool seeking[2];     /* choose a row when the list has loaded */
 	char seek[NAME_MAX + 1]; /* that row in the center; "" for the first */
 	enum tf_prompt prompt;
+	enum tf_ask ask;
+	struct tf_op pending;     /* waits for TF_ASK_REPLACE */
+	struct tf_job job;        /* the one copy or move under way */
+	char held[PATH_MAX];      /* what was copied or cut; "" for nothing */
+	bool held_cut;
+	char renaming[PATH_MAX];  /* what the Rename prompt is for */
 	char find_before[128];           /* the narrowing before this find */
 	char chosen_before[NAME_MAX + 1]; /* and the row */
 	char history[32][PATH_MAX];
@@ -89,6 +105,10 @@ bool tf_ui_loading(const struct tf_ui *ui);
 /* Draw one frame. */
 int tf_ui_draw(struct tf_ui *ui);
 void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev);
+/* Readable when the copy or move under way has news; -1 without one. */
+int tf_ui_job_fd(const struct tf_ui *ui);
+/* Take that news. */
+void tf_ui_job_step(struct tf_ui *ui);
 /* Show a line at the bottom until the next action. */
 void tf_ui_message(struct tf_ui *ui, const char *text, bool error);
 

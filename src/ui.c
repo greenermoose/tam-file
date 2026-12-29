@@ -359,6 +359,16 @@ static void refresh(struct tf_ui *ui)
 	snprintf(name, sizeof name, "%s", locked ? ui->preview.name :
 	         entry ? entry->name : "");
 	snprintf(folder, sizeof folder, "%s", ui->folder);
+	struct stat st;
+	/* A folder moved or renamed away: go to what is left of its path. */
+	while (!is_top(folder) &&
+	       (stat(folder, &st) != 0 || !S_ISDIR(st.st_mode))) {
+		parent_of(folder, base);
+		snprintf(folder, sizeof folder, "%s", base);
+		name[0] = '\0';
+		locked = false;
+	}
+	snprintf(ui->folder, sizeof ui->folder, "%s", folder);
 	parent_of(folder, base);
 	read_list(ui, TF_LEFT, base);
 	tf_preview_close(&ui->preview);
@@ -719,6 +729,17 @@ static void describe_state(const struct tf_ui *ui, char *out, size_t cap)
 	snprintf(out + len, cap - len, "%s", lock);
 }
 
+/* A button at the right end of the bottom row. */
+static void corner_button(struct tf_ui *ui, const tam_tui_button_t *button,
+                          int width)
+{
+	tam_tui_rect_t screen = tam_tui_screen(ui->tui);
+	tam_tui_rect_t corner = { screen.rows - 1, screen.cols - width,
+	                          1, width };
+	if (corner.col > 0)
+		(void)tam_tui_buttons(ui->tui, corner, 0, button, 1, SIZE_MAX);
+}
+
 static void draw_status(struct tf_ui *ui)
 {
 	if (ui->error) {
@@ -727,12 +748,22 @@ static void draw_status(struct tf_ui *ui)
 		};
 		tam_tui_status(ui->tui, &status);
 		static const tam_tui_button_t close = { "Close", "cancel" };
-		tam_tui_rect_t screen = tam_tui_screen(ui->tui);
-		tam_tui_rect_t corner = { screen.rows - 1, screen.cols - 10,
-		                          1, 10 };
-		if (corner.col > 0)
-			(void)tam_tui_buttons(ui->tui, corner, 0, &close, 1,
-			                      SIZE_MAX);
+		corner_button(ui, &close, 10);
+		return;
+	}
+	if (ui->job.pid > 0) {
+		char text[NAME_MAX + 64];
+		int percent = ui->job.total ? (int)((double)ui->job.done * 100 /
+			(double)ui->job.total) : 0;
+		snprintf(text, sizeof text, "%s %d%%  %.255s",
+		         ui->job.op.move ? "Moving" : "Copying", percent,
+		         base_name(ui->job.op.from));
+		const tam_tui_status_t running = {
+			.left = *ui->message ? ui->message : text
+		};
+		tam_tui_status(ui->tui, &running);
+		static const tam_tui_button_t stop = { "Stop", "stop-job" };
+		corner_button(ui, &stop, 9);
 		return;
 	}
 	char state[256];
@@ -854,6 +885,8 @@ void tf_ui_init(struct tf_ui *ui, tam_tui_t *tui,
 
 void tf_ui_close(struct tf_ui *ui)
 {
+	struct tf_result result;
+	tf_job_stop(&ui->job, &result);
 	tf_browser_cancel(&ui->browsers[TF_LEFT]);
 	tf_browser_cancel(&ui->browsers[TF_CENTER]);
 	tf_preview_close(&ui->preview);
@@ -977,6 +1010,253 @@ static void right_from_center(struct tf_ui *ui)
 		move_column(ui, 1, false);
 }
 
+/* ---- Copy, move and rename ------------------------------------------- */
+
+/* The entry that file actions are about, and where it is. */
+static bool subject(struct tf_ui *ui, char path[PATH_MAX])
+{
+	int column = ui->active == TF_LEFT ? TF_LEFT : TF_CENTER;
+	const struct tf_browser_entry *entry = chosen(ui, column);
+	if (!entry || entry->up) {
+		tf_ui_message(ui, "No entry selected", false);
+		return false;
+	}
+	return join(path, column == TF_LEFT ? ui->browsers[TF_LEFT].path :
+	            ui->folder, entry->name);
+}
+
+static bool busy(struct tf_ui *ui)
+{
+	if (ui->job.pid <= 0)
+		return false;
+	tf_ui_message(ui, "Wait for the copy or move to finish, or stop it",
+	              false);
+	return true;
+}
+
+static void hold(struct tf_ui *ui, bool cut)
+{
+	char path[PATH_MAX], text[NAME_MAX + 64];
+	if (!subject(ui, path))
+		return;
+	snprintf(ui->held, sizeof ui->held, "%s", path);
+	ui->held_cut = cut;
+	snprintf(text, sizeof text, "%s %.255s; Ctrl+V pastes it",
+	         cut ? "Cut" : "Copied", base_name(path));
+	tf_ui_message(ui, text, false);
+}
+
+/* Read the folders again and stand on `path` when it is in the center. */
+static void show_result(struct tf_ui *ui, const char *path)
+{
+	char parent[PATH_MAX];
+	refresh(ui);
+	parent_of(path, parent);
+	if (strcmp(parent, ui->folder) == 0) {
+		ui->locked[TF_CENTER] = false;
+		snprintf(ui->seek, sizeof ui->seek, "%s", base_name(path));
+		ui->seeking[TF_CENTER] = true;
+		catch_up(ui);
+	}
+}
+
+/* A rename is one step: it needs no other process. */
+static void rename_now(struct tf_ui *ui, const struct tf_op *op)
+{
+	struct tf_result result;
+	char folder[PATH_MAX], text[NAME_MAX + 128];
+	/* The folder on show may be the one renamed, or be inside it. */
+	size_t len = strlen(op->from);
+	bool shown = strncmp(ui->folder, op->from, len) == 0 &&
+	             (ui->folder[len] == '\0' || ui->folder[len] == '/');
+	if (shown && snprintf(folder, sizeof folder, "%s%s", op->to,
+	                      ui->folder + len) >= (int)sizeof folder)
+		shown = false;
+	tf_op_run(op, NULL, &result);
+	if (result.status != TF_DONE) {
+		snprintf(text, sizeof text, "Not renamed: %s: %s",
+		         base_name(op->from), strerror(result.error));
+		refresh(ui);
+		tf_ui_message(ui, text, true);
+		return;
+	}
+	if (strcmp(ui->held, op->from) == 0)
+		snprintf(ui->held, sizeof ui->held, "%s", op->to);
+	if (shown)
+		snprintf(ui->folder, sizeof ui->folder, "%s", folder);
+	show_result(ui, op->to);
+	snprintf(text, sizeof text, "Renamed to %.255s", base_name(op->to));
+	tf_ui_message(ui, text, false);
+}
+
+static void start_job(struct tf_ui *ui, const struct tf_op *op)
+{
+	char a[PATH_MAX], b[PATH_MAX];
+	parent_of(op->from, a);
+	parent_of(op->to, b);
+	if (op->move && strcmp(a, b) == 0) {
+		rename_now(ui, op);
+	} else if (tf_job_start(&ui->job, op) != 0) {
+		char text[128];
+		snprintf(text, sizeof text, "Cannot start: %s", strerror(errno));
+		tf_ui_message(ui, text, true);
+	}
+}
+
+/* Start, or first ask before a file is replaced. */
+static void begin(struct tf_ui *ui, const struct tf_op *op)
+{
+	char why[NAME_MAX + 128], question[NAME_MAX + 192];
+	switch (tf_op_check(op, why, sizeof why)) {
+	case TF_CHECK_OK:
+		start_job(ui, op);
+		break;
+	case TF_CHECK_EXISTS:
+		snprintf(question, sizeof question, "Replace %s?", why);
+		ui->pending = *op;
+		if (tam_tui_confirm(ui->tui, question, false) == 0)
+			ui->ask = TF_ASK_REPLACE;
+		break;
+	case TF_CHECK_REFUSED:
+		tf_ui_message(ui, why, true);
+		break;
+	}
+}
+
+static void paste(struct tf_ui *ui)
+{
+	if (busy(ui))
+		return;
+	if (!*ui->held) {
+		tf_ui_message(ui, "Nothing to paste; copy or cut first", false);
+		return;
+	}
+	struct tf_op op = { .move = ui->held_cut };
+	snprintf(op.from, sizeof op.from, "%s", ui->held);
+	if (!join(op.to, ui->folder, base_name(ui->held))) {
+		tf_ui_message(ui, "That path is too long", true);
+		return;
+	}
+	if (strcmp(op.from, op.to) == 0) {
+		tf_ui_message(ui, "It is already in this folder", false);
+		return;
+	}
+	begin(ui, &op);
+}
+
+static void start_rename(struct tf_ui *ui)
+{
+	if (busy(ui) || !subject(ui, ui->renaming))
+		return;
+	const tam_tui_prompt_options_t options = {
+		.label = "Rename", .submit = "Rename",
+		.initial = base_name(ui->renaming),
+	};
+	if (tam_tui_prompt(ui->tui, &options) == 0)
+		ui->prompt = TF_PROMPT_RENAME;
+}
+
+static void finish_rename(struct tf_ui *ui, const char *name)
+{
+	struct tf_op op = { .move = true };
+	char parent[PATH_MAX];
+	if (strcmp(name, base_name(ui->renaming)) == 0)
+		return;
+	if (!*name || strchr(name, '/') || strcmp(name, ".") == 0 ||
+	    strcmp(name, "..") == 0) {
+		tf_ui_message(ui, "A name cannot be empty, . or .., or hold /",
+		              true);
+		return;
+	}
+	parent_of(ui->renaming, parent);
+	snprintf(op.from, sizeof op.from, "%s", ui->renaming);
+	if (!join(op.to, parent, name)) {
+		tf_ui_message(ui, "That path is too long", true);
+		return;
+	}
+	begin(ui, &op);
+}
+
+/* Say how the job ended. */
+static void job_ended(struct tf_ui *ui, const struct tf_result *result)
+{
+	const struct tf_op op = ui->job.op;
+	const char *name = base_name(op.from);
+	const char *why = result->error ? strerror(result->error) :
+	                  "it changed, or is new";
+	char text[PATH_MAX + 64];
+	bool error = false;
+	switch (result->status) {
+	case TF_DONE:
+		snprintf(text, sizeof text, "%s %s",
+		         op.move ? "Moved" : "Copied", name);
+		break;
+	case TF_CANCELLED:
+		snprintf(text, sizeof text, "Stopped; %s is as it was", name);
+		break;
+	case TF_FAILED:
+		error = true;
+		if (result->error)
+			snprintf(text, sizeof text, "Not %s: %s: %s",
+			         op.move ? "moved" : "copied", result->what, why);
+		else
+			snprintf(text, sizeof text, "%s", result->what);
+		break;
+	case TF_INCOMPLETE:
+	default:
+		error = true;
+		snprintf(text, sizeof text,
+		         "Copied, but the original %s is kept: %s", result->what,
+		         why);
+		break;
+	}
+	if (op.move && result->status == TF_DONE &&
+	    strcmp(ui->held, op.from) == 0)
+		ui->held[0] = '\0';
+	/* A question or a line being typed stays as it is. */
+	if (result->status == TF_DONE)
+		show_result(ui, op.to);
+	else
+		refresh(ui);
+	tf_ui_message(ui, text, error);
+}
+
+int tf_ui_job_fd(const struct tf_ui *ui)
+{
+	return ui->job.pid > 0 ? ui->job.fd : -1;
+}
+
+void tf_ui_job_step(struct tf_ui *ui)
+{
+	struct tf_result result;
+	if (ui->job.pid > 0 && tf_job_read(&ui->job, &result)) {
+		job_ended(ui, &result);
+		settle(ui);
+	}
+}
+
+static void ask_to(struct tf_ui *ui, enum tf_ask ask, const char *question)
+{
+	if (tam_tui_confirm(ui->tui, question, false) == 0)
+		ui->ask = ask;
+}
+
+static void answer(struct tf_ui *ui, bool yes)
+{
+	enum tf_ask ask = ui->ask;
+	ui->ask = TF_ASK_NOTHING;
+	if (!yes)
+		return;
+	if (ask == TF_ASK_REPLACE) {
+		ui->pending.replace = true;
+		begin(ui, &ui->pending);
+	} else if (ask == TF_ASK_STOP) {
+		tf_job_cancel(&ui->job);
+	} else if (ask == TF_ASK_QUIT) {
+		ui->running = false; /* tf_ui_close stops the job */
+	}
+}
+
 static void start_prompt(struct tf_ui *ui, enum tf_prompt prompt)
 {
 	tam_tui_prompt_options_t options = { .label = "Path", .submit = "Open" };
@@ -1074,7 +1354,25 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 	} else if (strcmp(id, "execute") == 0) {
 		(void)tam_tui_menu(ui->tui, true);
 	} else if (strcmp(id, "quit") == 0) {
-		ui->running = false;
+		if (ui->job.pid > 0)
+			ask_to(ui, TF_ASK_QUIT,
+			       "Stop the copy or move, and quit?");
+		else
+			ui->running = false;
+	} else if (strcmp(id, "copy") == 0) {
+		hold(ui, false);
+	} else if (strcmp(id, "cut") == 0) {
+		hold(ui, true);
+	} else if (strcmp(id, "paste") == 0) {
+		paste(ui);
+	} else if (strcmp(id, "rename") == 0) {
+		start_rename(ui);
+	} else if (strcmp(id, "stop-job") == 0) {
+		if (ui->job.pid > 0)
+			ask_to(ui, TF_ASK_STOP, "Stop the copy or move?");
+		else
+			tf_ui_message(ui, "Nothing is being copied or moved",
+			              false);
 	} else if (strcmp(id, "open") == 0) {
 		/* A click on a row has a target; the menu's Open has none. */
 		open_entry(ui, ev->clicked && ev->target, true);
@@ -1128,7 +1426,11 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 		tam_tui_rect_t screen = tam_tui_screen(ui->tui);
 		(void)tam_tui_resize(ui->tui, screen.rows, screen.cols);
 	} else if (strcmp(id, "cancel") == 0) {
-		if (!error)
+		if (error)
+			return;
+		if (ui->job.pid > 0)
+			ask_to(ui, TF_ASK_STOP, "Stop the copy or move?");
+		else
 			unlock(ui);
 	} else {
 		(void)move(ui, id);
@@ -1193,7 +1495,12 @@ void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)
 			save_state(ui, ui->active);
 		else if (ui->prompt == TF_PROMPT_PATH && ev->len > 0)
 			(void)open_path(ui, ev->text);
+		else if (ui->prompt == TF_PROMPT_RENAME)
+			finish_rename(ui, ev->text);
 		ui->prompt = TF_PROMPT_NONE;
+		break;
+	case TAM_TUI_EVENT_ANSWER:
+		answer(ui, ev->yes);
 		break;
 	case TAM_TUI_EVENT_CANCEL:
 		if (ui->prompt == TF_PROMPT_FIND) {
@@ -1201,6 +1508,7 @@ void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)
 			save_state(ui, ui->active);
 		}
 		ui->prompt = TF_PROMPT_NONE;
+		ui->ask = TF_ASK_NOTHING;
 		break;
 	default:
 		break;
