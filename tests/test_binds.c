@@ -51,6 +51,8 @@ int main(void)
 	assert(strstr(s, "Browser\tu\tsort-updated\t"));
 	assert(!strstr(s, "Ctrl+S"));
 	assert(strstr(s, "Browser\tCtrl+E\texecute\t"));
+	assert(strstr(s, "Browser\tDelete\tdelete\tMove to Compost\n"));
+	assert(strstr(s, "Browser\tCtrl+Z\tundo\tRestore from Compost\n"));
 	free(s);
 
 	s = binds("[bindings]\nquit=Ctrl+X\n");

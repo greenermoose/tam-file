@@ -17,11 +17,20 @@
 #include <stdint.h>
 #include <sys/types.h>
 
+enum tf_op_kind {
+	TF_OP_COPY = 0,
+	TF_OP_MOVE,
+	TF_OP_TRASH,
+	TF_OP_RESTORE
+};
+
 struct tf_op {
+	enum tf_op_kind kind;
 	bool move;
 	bool replace; /* a file at `to` may be replaced: the person said yes */
 	char from[PATH_MAX];
-	char to[PATH_MAX]; /* the whole new path, not the folder it goes in */
+	char to[PATH_MAX];   /* the whole new path, not the folder it goes in */
+	char info[PATH_MAX]; /* .trashinfo path for TRASH / RESTORE, or "" */
 };
 
 enum tf_check {

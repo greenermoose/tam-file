@@ -25,6 +25,8 @@ the menus, the help and `--binds`.
 | `Ctrl+V` | paste into the folder on show; asks before replacing a file |
 | Paste in a right click's menu | paste into the folder clicked; on a file, into the folder on show |
 | `F2` | rename; on the Linux console use Rename in the menu |
+| `Delete` | move the chosen entry to Compost (FreeDesktop Trash) without asking |
+| `Ctrl+Z` | restore from Compost (chosen entry in Compost, or last moved entry) |
 | `a`, `s`, `c`, `u` | sort by Name, Size, Created, or Updated (three-way toggle: ascending → descending → Name ascending) |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
 | `g`, `Ctrl+G` | help; in a prompt or menu, where `g` is text, `Ctrl+G` |
@@ -72,6 +74,21 @@ after its copy has been read back and found the same.
 
 `F2` does not work on the Linux console yet: `libtam` does not read the
 sequence the console sends.
+
+## Compost — delete and restore (0.3.16)
+
+`Delete` (or **Move to Compost** in the menu) moves the chosen entry
+directly into Compost (`$XDG_DATA_HOME/Trash`, defaulting to
+`~/.local/share/Trash`) using the FreeDesktop Trash format (`files/` and
+`info/*.trashinfo`). Because the move is reversible, it does not ask first.
+
+**Open Compost** in the menu opens `$XDG_DATA_HOME/Trash/files`, where the
+right column shows each entry's original path and deletion time. `Ctrl+Z`
+(**Restore from Compost**) restores the chosen entry when browsing Compost,
+or the most recently composted entry from this session when elsewhere. If a
+file already exists at the original path, `tam-file` asks before replacing
+it; folders are never replaced. Cross-filesystem moves use the same
+verified copy-and-prune path as copy and move.
 
 ## Mouse
 

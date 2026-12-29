@@ -83,6 +83,7 @@ struct tf_ui {
 	char paste_into[PATH_MAX]; /* the folder a right click named, while its
 	                            * menu is open; "" for the one on show */
 	char renaming[PATH_MAX];  /* what the Rename prompt is for */
+	char last_trashed[NAME_MAX + 1]; /* most recently moved to Compost */
 	char find_before[128];           /* the narrowing before this find */
 	char chosen_before[NAME_MAX + 1]; /* and the row */
 	char history[32][PATH_MAX];

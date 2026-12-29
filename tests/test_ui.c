@@ -5,6 +5,7 @@
  */
 #include "ui.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1144,6 +1145,64 @@ static void file_actions(void)
 	stop();
 }
 
+#define DELETE "\033[3~"
+#define UNDO "\032"
+
+static void compost(void)
+{
+	char xdg[PATH_MAX];
+	snprintf(xdg, sizeof xdg, "%s.xdg", root);
+	check(mkdir(xdg, 0700) == 0 || errno == EEXIST);
+	check(setenv("XDG_DATA_HOME", xdg, 1) == 0);
+
+	make_dir("garden");
+	make_text("garden/leaf.txt", "green leaf", 1);
+	make_text("garden/twig.txt", "small twig", 1);
+
+	start(NULL);
+	visit("garden");
+	hover(CENTER, "leaf.txt");
+	/* Delete moves directly to Compost without asking. */
+	bytes(DELETE);
+	check(!there("garden/leaf.txt"));
+	check(shown("Moved leaf.txt to Compost"));
+
+	/* Ctrl+Z restores the most recently composted item immediately. */
+	bytes(UNDO);
+	check(there("garden/leaf.txt"));
+	check(shown("Restored leaf.txt"));
+
+	/* Move both to Compost, open Compost via menu, see From: metadata, restore. */
+	hover(CENTER, "leaf.txt");
+	bytes(DELETE);
+	check(!there("garden/leaf.txt"));
+
+	bytes("\005"); /* Ctrl+E Commands */
+	check(shown("Open Compost"));
+	click_on("Open Compost", LEFT_CLICK);
+	check(shown("leaf.txt"));
+	hover(CENTER, "leaf.txt");
+	check(shown("From:") && shown("Composted:"));
+
+	/* Name clash on restore: create a new leaf.txt, then restore asks first. */
+	make_text("garden/leaf.txt", "replacement", 1);
+	bytes(UNDO);
+	check(shown("Replace leaf.txt?"));
+	bytes("n");
+	check(there("garden/leaf.txt") && shown("leaf.txt"));
+
+	bytes(UNDO);
+	check(shown("Replace leaf.txt?"));
+	bytes("y");
+	check(shown("Restored leaf.txt"));
+	check(shown("Empty folder"));
+	stop();
+
+	char cmd[PATH_MAX * 2];
+	snprintf(cmd, sizeof cmd, "rm -rf -- '%s'", xdg);
+	check(system(cmd) == 0);
+}
+
 static void rebound(void)
 {
 	start("[bindings]\nquit=Ctrl+X\nsort=j\n");
@@ -1199,6 +1258,7 @@ int main(void)
 	table_and_sort();
 	rebound();
 	file_actions();
+	compost();
 
 	char command[PATH_MAX * 2];
 	snprintf(command, sizeof command, "rm -rf -- '%s' '%s.bin'", root, root);

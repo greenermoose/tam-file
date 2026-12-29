@@ -45,7 +45,8 @@ static void usage(FILE *fp)
 			"center and the chosen file on the right. The pointer and the\n"
 			"arrow keys choose; a click on a folder on the left or a file in\n"
 			"the center locks it, and another click unlocks it. Ctrl+C\n"
-			"copies, Ctrl+X cuts, Ctrl+V pastes and F2 renames.\n");
+			"copies, Ctrl+X cuts, Ctrl+V pastes, F2 renames, Delete moves\n"
+			"to Compost and Ctrl+Z restores.\n");
 }
 
 static int parse_args(int argc, char **argv, const char **config_file,

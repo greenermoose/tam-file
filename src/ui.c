@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui.h"
 #include "opener.h"
+#include "trash.h"
 
 #include <errno.h>
 #include <langinfo.h>
@@ -650,6 +651,20 @@ static void draw_preview(struct tf_ui *ui, tam_tui_rect_t area)
 		tam_tui_put(ui->tui, area, row++, 1, p->access, TAM_TUI_NUL,
 		            TAM_TUI_ROLE_DIM);
 	row++;
+	char trash_root[PATH_MAX];
+	struct tf_trash_info trash_info;
+	if (tf_trash_is_files_dir(ui->folder) &&
+	    tf_trash_dir(trash_root, NULL, 0) &&
+	    tf_trash_read_info(trash_root, p->name, &trash_info, NULL, 0)) {
+		char meta[PATH_MAX + 32];
+		snprintf(meta, sizeof meta, "From: %s", trash_info.path);
+		row = put_wrapped(ui, area, row, meta, TAM_TUI_ROLE_ACCENT);
+		if (*trash_info.deleted) {
+			snprintf(meta, sizeof meta, "Composted: %s", trash_info.deleted);
+			row = put_wrapped(ui, area, row, meta, TAM_TUI_ROLE_DIM);
+		}
+		row++;
+	}
 	if (*p->note) {
 		row = put_wrapped(ui, area, row, p->note, p->error ?
 		                  TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_TEXT);
@@ -755,9 +770,13 @@ static void draw_status(struct tf_ui *ui)
 		char text[NAME_MAX + 64];
 		int percent = ui->job.total ? (int)((double)ui->job.done * 100 /
 			(double)ui->job.total) : 0;
-		snprintf(text, sizeof text, "%s %d%%  %.255s",
-		         ui->job.op.move ? "Moving" : "Copying", percent,
-		         base_name(ui->job.op.from));
+		const char *verb = ui->job.op.kind == TF_OP_TRASH ?
+			"Moving to Compost" :
+			ui->job.op.kind == TF_OP_RESTORE ? "Restoring" :
+			ui->job.op.move ? "Moving" : "Copying";
+		const char *label = base_name(ui->job.op.kind == TF_OP_RESTORE ?
+			ui->job.op.to : ui->job.op.from);
+		snprintf(text, sizeof text, "%s %d%%  %.255s", verb, percent, label);
 		const tam_tui_status_t running = {
 			.left = *ui->message ? ui->message : text
 		};
@@ -1089,16 +1108,45 @@ static void rename_now(struct tf_ui *ui, const struct tf_op *op)
 	tf_ui_message(ui, text, false);
 }
 
+static void finish_op(struct tf_ui *ui, const struct tf_op *op,
+                      const struct tf_result *result);
+
+static bool same_device(const char *a, const char *b)
+{
+	struct stat sa, sb;
+	char probe[PATH_MAX];
+	if (stat(a, &sa) != 0)
+		return false;
+	snprintf(probe, sizeof probe, "%s", b);
+	while (stat(probe, &sb) != 0) {
+		if (errno != ENOENT || is_top(probe))
+			return false;
+		parent_of(probe, probe);
+	}
+	return sa.st_dev == sb.st_dev;
+}
+
 static void start_job(struct tf_ui *ui, const struct tf_op *op)
 {
 	char a[PATH_MAX], b[PATH_MAX];
 	parent_of(op->from, a);
 	parent_of(op->to, b);
-	if (op->move && strcmp(a, b) == 0) {
+	if (op->kind == TF_OP_TRASH || op->kind == TF_OP_RESTORE) {
+		if (same_device(a, b)) {
+			struct tf_result result;
+			tf_op_run(op, NULL, &result);
+			finish_op(ui, op, &result);
+			return;
+		}
+	} else if (op->move && strcmp(a, b) == 0) {
 		rename_now(ui, op);
-	} else if (tf_job_start(&ui->job, op) != 0) {
+		return;
+	}
+	if (tf_job_start(&ui->job, op) != 0) {
 		char text[128];
 		snprintf(text, sizeof text, "Cannot start: %s", strerror(errno));
+		if (op->kind == TF_OP_TRASH && op->info[0])
+			(void)unlink(op->info);
 		tf_ui_message(ui, text, true);
 	}
 }
@@ -1118,6 +1166,8 @@ static void begin(struct tf_ui *ui, const struct tf_op *op)
 			ui->ask = TF_ASK_REPLACE;
 		break;
 	case TF_CHECK_REFUSED:
+		if (op->kind == TF_OP_TRASH && op->info[0])
+			(void)unlink(op->info);
 		tf_ui_message(ui, why, true);
 		break;
 	}
@@ -1197,22 +1247,100 @@ static void finish_rename(struct tf_ui *ui, const char *name)
 }
 
 /* Say how the job ended. */
-static void job_ended(struct tf_ui *ui, const struct tf_result *result)
+static void finish_op(struct tf_ui *ui, const struct tf_op *op,
+                      const struct tf_result *result)
 {
-	const struct tf_op op = ui->job.op;
-	const char *name = base_name(op.from);
+	const char *name = base_name(op->kind == TF_OP_RESTORE ?
+	                             op->to : op->from);
 	const char *why = result->error ? strerror(result->error) :
 	                  "it changed, or is new";
 	char text[PATH_MAX + 64];
 	bool error = false;
+	if (op->kind == TF_OP_TRASH) {
+		switch (result->status) {
+		case TF_DONE:
+			snprintf(ui->last_trashed, sizeof ui->last_trashed, "%.*s",
+			         (int)sizeof ui->last_trashed - 1, base_name(op->to));
+			snprintf(text, sizeof text, "Moved %.255s to Compost", name);
+			break;
+		case TF_CANCELLED:
+			snprintf(text, sizeof text, "Stopped; %s is as it was", name);
+			break;
+		case TF_FAILED:
+			error = true;
+			if (result->error)
+				snprintf(text, sizeof text,
+				         "Not moved to Compost: %s: %s",
+				         result->what, why);
+			else
+				snprintf(text, sizeof text, "%s", result->what);
+			break;
+		case TF_INCOMPLETE:
+		default:
+			error = true;
+			snprintf(ui->last_trashed, sizeof ui->last_trashed, "%.*s",
+			         (int)sizeof ui->last_trashed - 1, base_name(op->to));
+			snprintf(text, sizeof text,
+			         "Copied to Compost, but the original %s is kept: %s",
+			         result->what, why);
+			break;
+		}
+		if (result->status == TF_DONE &&
+		    strcmp(ui->held, op->from) == 0)
+			ui->held[0] = '\0';
+		refresh(ui);
+		tf_ui_message(ui, text, error);
+		return;
+	}
+	if (op->kind == TF_OP_RESTORE) {
+		switch (result->status) {
+		case TF_DONE:
+			{
+				char into[PATH_MAX];
+				parent_of(op->to, into);
+				bool away = strcmp(into, ui->folder) != 0;
+				snprintf(text, sizeof text, "Restored %.255s%s%.255s",
+				         name, away ? " to " : "",
+				         away ? into : "");
+			}
+			if (strcmp(ui->last_trashed, base_name(op->from)) == 0)
+				ui->last_trashed[0] = '\0';
+			break;
+		case TF_CANCELLED:
+			snprintf(text, sizeof text, "Stopped; %s stays in Compost",
+			         name);
+			break;
+		case TF_FAILED:
+			error = true;
+			if (result->error)
+				snprintf(text, sizeof text, "Not restored: %s: %s",
+				         result->what, why);
+			else
+				snprintf(text, sizeof text, "%s", result->what);
+			break;
+		case TF_INCOMPLETE:
+		default:
+			error = true;
+			snprintf(text, sizeof text,
+			         "Restored, but the Compost copy %s is kept: %s",
+			         result->what, why);
+			break;
+		}
+		if (result->status == TF_DONE)
+			show_result(ui, op->to);
+		else
+			refresh(ui);
+		tf_ui_message(ui, text, error);
+		return;
+	}
 	switch (result->status) {
 	case TF_DONE:
 		{
 			char into[PATH_MAX];
-			parent_of(op.to, into);
+			parent_of(op->to, into);
 			bool away = strcmp(into, ui->folder) != 0;
 			snprintf(text, sizeof text, "%s %.255s%s%.255s",
-			         op.move ? "Moved" : "Copied", name,
+			         op->move ? "Moved" : "Copied", name,
 			         away ? " into " : "",
 			         away ? base_name(into) : "");
 		}
@@ -1224,7 +1352,7 @@ static void job_ended(struct tf_ui *ui, const struct tf_result *result)
 		error = true;
 		if (result->error)
 			snprintf(text, sizeof text, "Not %s: %s: %s",
-			         op.move ? "moved" : "copied", result->what, why);
+			         op->move ? "moved" : "copied", result->what, why);
 		else
 			snprintf(text, sizeof text, "%s", result->what);
 		break;
@@ -1236,15 +1364,81 @@ static void job_ended(struct tf_ui *ui, const struct tf_result *result)
 		         why);
 		break;
 	}
-	if (op.move && result->status == TF_DONE &&
-	    strcmp(ui->held, op.from) == 0)
+	if (op->move && result->status == TF_DONE &&
+	    strcmp(ui->held, op->from) == 0)
 		ui->held[0] = '\0';
 	/* A question or a line being typed stays as it is. */
 	if (result->status == TF_DONE)
-		show_result(ui, op.to);
+		show_result(ui, op->to);
 	else
 		refresh(ui);
 	tf_ui_message(ui, text, error);
+}
+
+static void job_ended(struct tf_ui *ui, const struct tf_result *result)
+{
+	const struct tf_op op = ui->job.op;
+	finish_op(ui, &op, result);
+}
+
+static void trash_selected(struct tf_ui *ui)
+{
+	if (busy(ui))
+		return;
+	char path[PATH_MAX], why[NAME_MAX + 128];
+	if (!subject(ui, path))
+		return;
+	struct tf_op op;
+	if (!tf_trash_prepare(path, &op, why, sizeof why)) {
+		tf_ui_message(ui, why, true);
+		return;
+	}
+	begin(ui, &op);
+}
+
+static void restore_compost(struct tf_ui *ui)
+{
+	if (busy(ui))
+		return;
+	char trash_root[PATH_MAX], why[NAME_MAX + 128];
+	if (!tf_trash_dir(trash_root, why, sizeof why)) {
+		tf_ui_message(ui, why, true);
+		return;
+	}
+	const char *trash_name = NULL;
+	if (tf_trash_is_files_dir(ui->folder) && ui->active != TF_LEFT) {
+		const struct tf_browser_entry *entry = chosen(ui, TF_CENTER);
+		if (!entry) {
+			tf_ui_message(ui, "No entry selected", false);
+			return;
+		}
+		trash_name = entry->name;
+	} else if (*ui->last_trashed) {
+		trash_name = ui->last_trashed;
+	} else {
+		tf_ui_message(ui, "Open Compost to choose a file to restore",
+		              false);
+		return;
+	}
+	struct tf_op op;
+	if (!tf_trash_restore_prepare(trash_root, trash_name, &op, why,
+	                              sizeof why)) {
+		tf_ui_message(ui, why, true);
+		return;
+	}
+	begin(ui, &op);
+}
+
+static void open_compost(struct tf_ui *ui)
+{
+	char trash[PATH_MAX], files[PATH_MAX], why[NAME_MAX + 128];
+	if (!tf_trash_ensure(trash, why, sizeof why) ||
+	    !tf_trash_files_dir(files, why, sizeof why)) {
+		tf_ui_message(ui, why, true);
+		return;
+	}
+	if (open_path(ui, files))
+		ui->active = TF_CENTER;
 }
 
 int tf_ui_job_fd(const struct tf_ui *ui)
@@ -1397,6 +1591,12 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 		paste(ui, into);
 	} else if (strcmp(id, "rename") == 0) {
 		start_rename(ui);
+	} else if (strcmp(id, "delete") == 0) {
+		trash_selected(ui);
+	} else if (strcmp(id, "undo") == 0) {
+		restore_compost(ui);
+	} else if (strcmp(id, "open-compost") == 0) {
+		open_compost(ui);
 	} else if (strcmp(id, "stop-job") == 0) {
 		if (ui->job.pid > 0)
 			ask_to(ui, TF_ASK_STOP, "Stop the copy or move?");

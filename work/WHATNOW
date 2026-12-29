@@ -3,10 +3,20 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W25
+Updated: 2026-12-29, with W26
 
 
 STATE
+
+  0.3.16 on dev (W26): delete to Compost (FreeDesktop Trash under
+  $XDG_DATA_HOME/Trash) and restore. Delete moves directly to Compost
+  without asking; Ctrl+Z restores the chosen entry in Compost or the
+  most recently composted entry; Open Compost in the menu opens
+  Compost, where the right column shows the original path and deletion
+  time. Name clashes in Compost get unique suffixes; name clashes on
+  restore ask before replacing (folders are never replaced). Cross-
+  filesystem moves use ops.c's verified copy-and-prune path. Installed
+  in ~/.local/bin. Not yet tried by Fred.
 
   0.3.15 on dev (W25): Paste in a right click's menu goes into the
   folder clicked.
@@ -79,12 +89,13 @@ STATE
 
 NEXT
 
-  1. Delete to the Trash and restore: plans/P05-tabs-trash-chooser.md.
-  2. F2 on the Linux console: libtam's key parser does not read ESC [ [ B.
+  1. F2 on the Linux console: libtam's key parser does not read ESC [ [ B.
 
 
 WAITING FOR FRED
 
+  - Try 0.3.16: Delete to Compost, Open Compost, and Ctrl+Z restore
+    (including across filesystems and name clashes).
   - Try 0.3.15: right click a folder and Paste.
   - Try 0.3.14: copy, cut, paste, rename, and Stop on a large copy.
   - Try 0.3.9: open files of each kind and come back. Also g, q, and

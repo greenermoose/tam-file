@@ -136,17 +136,46 @@ enum tf_check tf_op_check(const struct tf_op *op, char *why, size_t cap)
 		snprintf(why, cap, "%s: %s", from_name, strerror(errno));
 		return TF_CHECK_REFUSED;
 	}
+	bool is_move = op->move || op->kind != TF_OP_COPY;
 	if (!S_ISREG(from.st_mode) && !S_ISDIR(from.st_mode) &&
-	    !S_ISLNK(from.st_mode) && !op->move) {
+	    !S_ISLNK(from.st_mode) && !is_move) {
 		snprintf(why, cap, "%s is not a file, folder or link",
 		         from_name);
 		return TF_CHECK_REFUSED;
 	}
-	if (stat(dir, &parent) != 0 || !S_ISDIR(parent.st_mode)) {
+	bool missing_parent = false;
+	if (stat(dir, &parent) != 0) {
+		if (op->kind == TF_OP_RESTORE && errno == ENOENT) {
+			/* Walk up to the nearest existing ancestor; restore recreates
+			 * missing folders when it runs. */
+			char probe[PATH_MAX];
+			snprintf(probe, sizeof probe, "%s", dir);
+			while (stat(probe, &parent) != 0) {
+				if (errno != ENOENT || strcmp(probe, "/") == 0) {
+					snprintf(why, cap, "Cannot restore into %s: %s",
+					         dir, strerror(errno));
+					return TF_CHECK_REFUSED;
+				}
+				char *slash = strrchr(probe, '/');
+				if (slash && slash != probe)
+					*slash = '\0';
+				else
+					snprintf(probe, sizeof probe, "/");
+			}
+			if (!S_ISDIR(parent.st_mode)) {
+				snprintf(why, cap, "A file blocks the folder to restore into");
+				return TF_CHECK_REFUSED;
+			}
+			missing_parent = true;
+		} else {
+			snprintf(why, cap, "The destination folder is gone");
+			return TF_CHECK_REFUSED;
+		}
+	} else if (!S_ISDIR(parent.st_mode)) {
 		snprintf(why, cap, "The destination folder is gone");
 		return TF_CHECK_REFUSED;
 	}
-	if (S_ISDIR(from.st_mode)) {
+	if (S_ISDIR(from.st_mode) && !missing_parent) {
 		char real_from[PATH_MAX], real_dir[PATH_MAX];
 		if (!realpath(op->from, real_from) || !realpath(dir, real_dir)) {
 			snprintf(why, cap, "%s: %s", from_name, strerror(errno));
@@ -159,6 +188,8 @@ enum tf_check tf_op_check(const struct tf_op *op, char *why, size_t cap)
 			return TF_CHECK_REFUSED;
 		}
 	}
+	if (missing_parent)
+		return TF_CHECK_OK;
 	if (lstat(op->to, &to) != 0) {
 		if (errno == ENOENT)
 			return TF_CHECK_OK;
@@ -570,7 +601,8 @@ static void copy_to_place(struct work *w, const struct tf_op *op, int from_fd,
 		int error = errno;
 		(void)keep(w, to, error); /* the source stays, to be safe */
 	}
-	if (!op->move || !synced)
+	bool is_move = op->move || op->kind != TF_OP_COPY;
+	if (!is_move || !synced)
 		return;
 	if (w->hooks && w->hooks->stage)
 		w->hooks->stage(w->hooks->ctx, TF_STAGE_PLACED);
@@ -587,6 +619,8 @@ void tf_op_run(const struct tf_op *op, const struct tf_hooks *hooks,
 	if (tf_op_check(op, why, sizeof why) != TF_CHECK_OK) {
 		/* It changed since the person was asked. */
 		note(result, EEXIST, why);
+		if (op->kind == TF_OP_TRASH && op->info[0])
+			(void)unlink(op->info);
 		return;
 	}
 	char from_dir[PATH_MAX], to_dir[PATH_MAX];
@@ -597,12 +631,18 @@ void tf_op_run(const struct tf_op *op, const struct tf_hooks *hooks,
 		(void)fail(&w, op->from);
 		return;
 	}
+	if (op->kind == TF_OP_RESTORE) {
+		struct stat dst_parent;
+		if (stat(to_dir, &dst_parent) != 0 && errno == ENOENT)
+			(void)tam_fs_mkdir_p(to_dir, 0755);
+	}
+	bool is_move = op->move || op->kind != TF_OP_COPY;
 	int from_fd = open(from_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	int to_fd = open(to_dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
 	if (from_fd < 0 || to_fd < 0 ||
 	    fstatat(from_fd, from, &st, AT_SYMLINK_NOFOLLOW) != 0) {
 		(void)fail(&w, from);
-	} else if (op->move && !(hooks && hooks->force_copy)) {
+	} else if (is_move && !(hooks && hooks->force_copy)) {
 		if (place(from_fd, from, to_fd, to, op->replace) == 0) {
 			(void)fsync(to_fd);
 			(void)fsync(from_fd);
@@ -618,6 +658,20 @@ void tf_op_run(const struct tf_op *op, const struct tf_hooks *hooks,
 		close(from_fd);
 	if (to_fd >= 0)
 		close(to_fd);
+	if (op->info[0]) {
+		if (op->kind == TF_OP_TRASH &&
+		    (result->status == TF_FAILED ||
+		     result->status == TF_CANCELLED)) {
+			(void)unlink(op->info);
+		} else if (op->kind == TF_OP_RESTORE &&
+		           result->status == TF_DONE) {
+			(void)unlink(op->info);
+			char info_dir[PATH_MAX];
+			const char *info_name;
+			if (split(op->info, info_dir, &info_name) == 0)
+				(void)tam_fs_sync_dir(info_dir);
+		}
+	}
 }
 
 /* ---- In a child process ---------------------------------------------- */

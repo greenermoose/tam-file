@@ -1,0 +1,42 @@
+W26 COMPOST — DELETE AND RESTORE
+
+Date: 2026-12-29
+AI harness: Antigravity CLI
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Tamlinux 0.9.4."
+  Fred: "Call Trash 'Compost'. Delete and 'Move to Compost' move directly
+  to Compost without asking since it is reversible. Delete (Move to
+  Compost), Ctrl+Z (Restore from Compost), and Open Compost matches what
+  I want."
+
+DONE
+
+  - 0.3.16. FreeDesktop Trash v1.0 delete and restore, called Compost in
+    the interface (src/trash.h, src/trash.c, src/ops.h, src/ops.c,
+    src/ui.h, src/ui.c, src/binds.c, keys/keybindings.md).
+  - Delete (Move to Compost) moves directly to $XDG_DATA_HOME/Trash
+    (default ~/.local/share/Trash) without asking, atomically reserving
+    info/<name>.trashinfo with RFC 2396 percent-encoded Path= and local
+    DeletionDate=. Same-filesystem moves run synchronously; cross-
+    filesystem moves run in a child job through ops.c with progress,
+    cancel and byte-for-byte verification.
+  - Open Compost opens Trash/files, where the right column shows From:
+    and Composted: metadata. Ctrl+Z (Restore from Compost) restores the
+    chosen entry in Compost or the most recently composted entry in the
+    session, recreates missing parent folders, asks before replacing an
+    existing file and refuses to replace folders.
+  - tests/test_trash.c tests round-trips, folders, symlinks, broken
+    symlinks, special characters, long names, Compost and restore name
+    clashes, missing parent folders, cross-filesystem moves (/tmp and
+    /dev/shm) with cancellation cleanup, and safety refusals. test_ui.c
+    and test_binds.c cover the UI and keys. make test, make sanitize and
+    tam-idol check-keys.lua pass.
+
+HANDOFF
+
+  - Fred's trial of 0.3.16 (Delete to Compost, Open Compost, Ctrl+Z).
+  - Remaining M15 work: NB22 (tam-dump on the shared interface) and NB23
+    (PDF and Word text in tam-view after NB21).
