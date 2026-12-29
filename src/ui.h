@@ -80,6 +80,8 @@ struct tf_ui {
 	struct tf_job job;        /* the one copy or move under way */
 	char held[PATH_MAX];      /* what was copied or cut; "" for nothing */
 	bool held_cut;
+	char paste_into[PATH_MAX]; /* the folder a right click named, while its
+	                            * menu is open; "" for the one on show */
 	char renaming[PATH_MAX];  /* what the Rename prompt is for */
 	char find_before[128];           /* the narrowing before this find */
 	char chosen_before[NAME_MAX + 1]; /* and the row */

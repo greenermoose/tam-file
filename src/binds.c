@@ -17,7 +17,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "parent", "Go to the parent folder", { NULL }, TAM_TUI_MENU },
 	{ "copy", "Copy", { "Ctrl+C" }, TAM_TUI_MENU },
 	{ "cut", "Cut, to move", { "Ctrl+X" }, TAM_TUI_MENU },
-	{ "paste", "Paste into this folder", { "Ctrl+V" }, TAM_TUI_MENU },
+	{ "paste", "Paste", { "Ctrl+V" }, TAM_TUI_MENU },
 	{ "rename", "Rename", { "F2" }, TAM_TUI_MENU },
 	{ "stop-job", "Stop the copy or move", { NULL }, TAM_TUI_MENU },
 	{ "up", "Move up", { "Up", "k" }, 0 },

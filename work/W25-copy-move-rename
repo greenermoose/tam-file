@@ -3,7 +3,7 @@ W25 COPY, MOVE AND RENAME
 Date: 2026-12-29
 AI harness: Claude Code 2.1.358
 AI model: claude-sonnet-5-6
-Commits: the one that adds this record
+Commits: 9465d20, and the one that adds 0.3.15
 
 GUIDANCE
 
@@ -11,6 +11,7 @@ GUIDANCE
   obvious work slice, report that so we can create the work plan for
   Tamlinux 0.9.4."
   Fred: "Start the plan"
+  Fred: "Make Paste on a right-clicked folder paste into that folder"
 
 DONE
 
@@ -23,6 +24,7 @@ DONE
     make sanitize pass. Screen tests in test_ui.c, one in test_pty.c.
   - Chosen here: a folder is never replaced; a moved source entry is
     removed only after its copy compares equal.
+  - 0.3.15. Paste in a right click's menu goes into the folder clicked.
 
 FAILED
 

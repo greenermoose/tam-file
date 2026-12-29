@@ -8,6 +8,9 @@ Updated: 2026-12-29, with W25
 
 STATE
 
+  0.3.15 on dev (W25): Paste in a right click's menu goes into the
+  folder clicked.
+
   0.3.14 on dev (W25): copy, cut, paste and rename of one entry, with
   progress and Stop (src/ops.c, tests/test_ops.c). Installed in
   ~/.local/bin. Not yet tried by Fred.
@@ -82,6 +85,7 @@ NEXT
 
 WAITING FOR FRED
 
+  - Try 0.3.15: right click a folder and Paste.
   - Try 0.3.14: copy, cut, paste, rename, and Stop on a large copy.
   - Try 0.3.9: open files of each kind and come back. Also g, q, and
     moving with the arrows, End, j and k (0.3.8).

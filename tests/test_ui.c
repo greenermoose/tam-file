@@ -1036,7 +1036,7 @@ static void file_actions(void)
 	bytes(COPY);
 	check(shown("Copied one"));
 	bytes(PASTE);
-	check(shown("already in this folder"));
+	check(shown("already in that folder"));
 	visit("work/to");
 	bytes(PASTE);
 	check(ui.job.pid > 0 && shown("Copying"));
@@ -1094,6 +1094,34 @@ static void file_actions(void)
 	bytes(RENAME);
 	bytes("o\r");
 	check(there("work/too/two") && at("work/too"));
+
+	/* Paste from a right click goes into the folder clicked. */
+	make_dir("work/from/sub");
+	visit("work/from");
+	bytes("\025");
+	hover(CENTER, "two");
+	bytes(COPY);
+	int from, to, row = row_in(CENTER, "sub/");
+	edges(CENTER, &from, &to);
+	mouse(RIGHT_CLICK, row, from + 3);
+	click_on("Paste", LEFT_CLICK);
+	finish_job();
+	check(there("work/from/sub/two") && shown("Copied two into sub"));
+	check(at("work/from"));
+	/* A menu closed by Escape names no folder for a later Ctrl+V. */
+	row = row_in(CENTER, "sub/");
+	mouse(RIGHT_CLICK, row, from + 3);
+	bytes("\033");
+	bytes(PASTE);
+	check(shown("already in that folder") && ui.job.pid == 0);
+	/* On a file, it is the folder on show. */
+	visit("work");
+	row = row_in(CENTER, "one-new");
+	edges(CENTER, &from, &to);
+	mouse(RIGHT_CLICK, row, from + 3);
+	click_on("Paste", LEFT_CLICK);
+	finish_job();
+	check(there("work/two"));
 
 	/* While a job runs: one at a time, and quitting asks. */
 	visit("work/from");

@@ -23,6 +23,7 @@ the menus, the help and `--binds`.
 | `n` `N` | next and previous match |
 | `Ctrl+C`, `Ctrl+X` | copy, or cut to move, the chosen entry |
 | `Ctrl+V` | paste into the folder on show; asks before replacing a file |
+| Paste in a right click's menu | paste into the folder clicked; on a file, into the folder on show |
 | `F2` | rename; on the Linux console use Rename in the menu |
 | `a`, `s`, `c`, `u` | sort by Name, Size, Created, or Updated (three-way toggle: ascending → descending → Name ascending) |
 | `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |

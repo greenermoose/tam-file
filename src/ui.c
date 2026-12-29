@@ -1123,7 +1123,26 @@ static void begin(struct tf_ui *ui, const struct tf_op *op)
 	}
 }
 
-static void paste(struct tf_ui *ui)
+/* The folder that the row under a right click stands for, or "". */
+static void note_menu_row(struct tf_ui *ui, int column)
+{
+	const struct tf_browser_entry *entry = chosen(ui, column);
+	char path[PATH_MAX];
+	struct stat st;
+	ui->paste_into[0] = '\0';
+	if (!entry)
+		return;
+	if (column == TF_LEFT) {
+		if (!folder_of(ui, entry, path))
+			return;
+	} else if (!join(path, ui->folder, entry->name) ||
+	           stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) {
+		return; /* not a folder, nor a link to one */
+	}
+	snprintf(ui->paste_into, sizeof ui->paste_into, "%s", path);
+}
+
+static void paste(struct tf_ui *ui, const char *into)
 {
 	if (busy(ui))
 		return;
@@ -1133,12 +1152,12 @@ static void paste(struct tf_ui *ui)
 	}
 	struct tf_op op = { .move = ui->held_cut };
 	snprintf(op.from, sizeof op.from, "%s", ui->held);
-	if (!join(op.to, ui->folder, base_name(ui->held))) {
+	if (!join(op.to, *into ? into : ui->folder, base_name(ui->held))) {
 		tf_ui_message(ui, "That path is too long", true);
 		return;
 	}
 	if (strcmp(op.from, op.to) == 0) {
-		tf_ui_message(ui, "It is already in this folder", false);
+		tf_ui_message(ui, "It is already in that folder", false);
 		return;
 	}
 	begin(ui, &op);
@@ -1188,8 +1207,15 @@ static void job_ended(struct tf_ui *ui, const struct tf_result *result)
 	bool error = false;
 	switch (result->status) {
 	case TF_DONE:
-		snprintf(text, sizeof text, "%s %s",
-		         op.move ? "Moved" : "Copied", name);
+		{
+			char into[PATH_MAX];
+			parent_of(op.to, into);
+			bool away = strcmp(into, ui->folder) != 0;
+			snprintf(text, sizeof text, "%s %.255s%s%.255s",
+			         op.move ? "Moved" : "Copied", name,
+			         away ? " into " : "",
+			         away ? base_name(into) : "");
+		}
 		break;
 	case TF_CANCELLED:
 		snprintf(text, sizeof text, "Stopped; %s is as it was", name);
@@ -1348,6 +1374,10 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 {
 	const char *id = ev->action;
 	bool error = ui->error;
+	/* Only an action from the right click's own menu has its folder. */
+	char into[PATH_MAX];
+	snprintf(into, sizeof into, "%s", ui->paste_into);
+	ui->paste_into[0] = '\0';
 	tf_ui_message(ui, "", false);
 	if (strcmp(id, "guidance") == 0) {
 		(void)tam_tui_help(ui->tui);
@@ -1364,7 +1394,7 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 	} else if (strcmp(id, "cut") == 0) {
 		hold(ui, true);
 	} else if (strcmp(id, "paste") == 0) {
-		paste(ui);
+		paste(ui, into);
 	} else if (strcmp(id, "rename") == 0) {
 		start_rename(ui);
 	} else if (strcmp(id, "stop-job") == 0) {
@@ -1456,6 +1486,9 @@ static void point(struct tf_ui *ui, const tam_tui_event_t *ev)
 	/* A right click opened the menu before the row's name was known to it:
 	 * open it again under that name. */
 	if (tam_tui_modal(ui->tui) == TAM_TUI_MODAL_MENU) {
+		if (column != TF_RIGHT && ev->type == TAM_TUI_EVENT_FOCUS &&
+		    ev->index != SIZE_MAX)
+			note_menu_row(ui, column);
 		name_menu(ui);
 		(void)tam_tui_menu(ui->tui, false);
 		follow(ui);
@@ -1509,6 +1542,7 @@ void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)
 		}
 		ui->prompt = TF_PROMPT_NONE;
 		ui->ask = TF_ASK_NOTHING;
+		ui->paste_into[0] = '\0';
 		break;
 	default:
 		break;
