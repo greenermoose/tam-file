@@ -18,7 +18,7 @@ the menus, the help and `--binds`.
 | `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, open: move into a folder, or show a file in its program |
 | `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
 | `~`, `-` | home folder, previous folder |
-| `Ctrl+P` | type a path |
+| `Alt+P` | type a path |
 | `Ctrl+F`, `/` | find: the list narrows as you type |
 | `n` `N` | next and previous match |
 | `Ctrl+C`, `Ctrl+X` | copy, or cut to move, the chosen entry |
@@ -56,9 +56,9 @@ now `Enter`. The menu still has Go to the parent folder.
 In a find or path prompt, `Enter` accepts and `Escape` cancels. A find
 that is accepted stays with its folder until the text is erased.
 
-`Ctrl+P` differs from the shared standard, where it means pause. It is
-unchanged from 0.2.6. `Ctrl+S` was replaced in 0.3.13 by plain `a`, `s`,
-`c` and `u`.
+Since 0.3.17, `Alt+P` replaces `Ctrl+P` for entering a path. The command
+is still **Enter a path** under `Ctrl+E`. This frees `Ctrl+P` for Pause.
+`Ctrl+S` was replaced in 0.3.13 by plain `a`, `s`, `c` and `u`.
 
 ## Copy, move and rename (0.3.14)
 

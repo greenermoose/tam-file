@@ -4,7 +4,7 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.3.16` (branch `dev`; PH02 in progress)
+- **Current version:** `0.3.17` (branch `dev`; PH02 in progress)
 - **Progress:** 1 of 6 phases done (PH02 directory browser in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
@@ -71,6 +71,8 @@ modern terminals and bare Linux consoles (`TERM=linux`).
 entry ([P03](plans/P03-async-file-ops.md)). 0.3.15 pasted into a right-clicked
 folder. 0.3.16 brought FreeDesktop Trash delete and restore forward from PH05
 as Compost ([P05](plans/P05-tabs-trash-chooser.md)).
+0.3.17 moves **Enter a path** from `Ctrl+P` to `Alt+P`, leaving `Ctrl+P`
+available for Pause.
 
 ### Phase PH03: Async file operations and task scheduler (0.4.0–0.4.3) — [P03-async-file-ops.md](plans/P03-async-file-ops.md)
 

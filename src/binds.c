@@ -36,7 +36,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "find", "Find, narrowing the list", { "Ctrl+F", "/" }, TAM_TUI_MENU },
 	{ "find-next", "Find next", { "n" }, 0 },
 	{ "find-previous", "Find previous", { "N" }, 0 },
-	{ "path", "Enter a path", { "Ctrl+P" }, 0 },
+	{ "path", "Enter a path", { "Alt+p" }, 0 },
 	{ "home", "Go to the home folder", { "~" }, 0 },
 	{ "back", "Go to the previous folder", { "-" }, 0 },
 	{ "sort", "Change the sort order", { NULL }, TAM_TUI_MENU },

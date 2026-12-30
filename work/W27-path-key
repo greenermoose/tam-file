@@ -1,0 +1,24 @@
+W27 MOVE THE PATH PROMPT TO ALT+P
+
+Date: 2026-12-29
+AI harness: Codex CLI 0.180.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "2. Migrate and verify each program"
+
+DONE
+
+  - Alt+P replaces Ctrl+P for the path prompt, reserving Ctrl+P for
+    Pause. Enter a path is still in Commands and the action id is path.
+  - Updated the key reference and the UI and PTY cases for entering
+    paths. make test and the stock key audit pass.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Include the Alt+P migration in the notes when delivering 0.3.17.

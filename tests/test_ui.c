@@ -308,7 +308,7 @@ static void columns(void)
 	check(!in(LEFT, "notes.md") && !in(LEFT, "to-folder"));
 
 	/* At the top the first row is "/", and names start with one. */
-	bytes("\020/dev\r");
+	bytes("\033p/dev\r");
 	check(row_in(LEFT, "/") == 1 && in(LEFT, "> /dev/") && !in(LEFT, ".."));
 	bytes("\005parent\r");
 	check(strcmp(ui.folder, "/") == 0 && ui.lists[LEFT].current == 0);
@@ -317,7 +317,7 @@ static void columns(void)
 	check(strcmp(ui.folder, "/") == 0);
 
 	/* A hidden folder has a row while it is the folder shown. */
-	bytes("\020");
+	bytes("\033p");
 	bytes(root);
 	bytes("/.secret\r");
 	check(at(".secret") && in(LEFT, "> .secret/") && in(CENTER, "Empty folder"));
@@ -346,7 +346,7 @@ static void left_keys(void)
 	check(at("charlie") || at("alpha"));
 
 	/* Enter on a folder moves on to its contents. */
-	bytes("\020");
+	bytes("\033p");
 	bytes(root);
 	bytes("/alpha\r\r");
 	check(ui.active == CENTER && at("alpha"));
@@ -367,14 +367,14 @@ static void left_keys(void)
 	      ui.active == LEFT && !ui.error);
 	/* From ".." too it is one level, by the arrow and by the menu. */
 	for (int i = 0; i < 2; i++) {
-		bytes("\020");
+		bytes("\033p");
 		bytes(root);
 		bytes("/alpha\r\033[H");
 		check(at("") && in(LEFT, "> .."));
 		bytes(i ? "\005parent\r" : "\033[D");
 		check(at("") && !in(LEFT, "> .."));
 	}
-	bytes("\020");
+	bytes("\033p");
 	bytes(root);
 	bytes("/alpha\r\r");
 
@@ -485,11 +485,11 @@ static void center_keys(void)
 	check(shown("Nothing to find"));
 
 	/* A path: a folder, a file in its folder, and nothing there. */
-	bytes("\020");
+	bytes("\033p");
 	bytes(root);
 	bytes("/alpha/file07\r");
 	check(at("alpha") && strcmp(chosen(CENTER), "file07") == 0);
-	bytes("\020/no/such/folder\r");
+	bytes("\033p/no/such/folder\r");
 	check(at("alpha") && shown("No such file") && shown("[ Close ]"));
 	bytes("\033");
 	check(!shown("No such file"));
@@ -1010,7 +1010,7 @@ static void visit(const char *name)
 {
 	char p[PATH_MAX + 2];
 	snprintf(p, sizeof p, "%s/%s\r", root, name);
-	bytes("\020");
+	bytes("\033p");
 	for (int i = 0; i < 400; i++)
 		bytes("\177");
 	bytes(p);

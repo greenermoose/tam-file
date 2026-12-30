@@ -206,7 +206,7 @@ int main(int argc, char **argv)
 	type("\003");
 	expect("Copied ZEBRA");
 	char into[PATH_MAX + 16];
-	snprintf(into, sizeof into, "\020\025%s/AAAA\r", dir);
+	snprintf(into, sizeof into, "\033p\025%s/AAAA\r", dir);
 	type(into);
 	expect("Empty folder");
 	type("\026");
