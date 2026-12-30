@@ -3,10 +3,12 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W29
+Updated: 2026-12-30, with W30
 
 
 STATE
+
+  0.3.20 on dev (W30): the build takes ATOM_PREFIX, so Grow can build it.
 
   0.3.19 on dev (W29): the window starts with the standard header (name,
   version, close X) from tam-atom 0.6.35, which it now needs.

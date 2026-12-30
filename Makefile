@@ -54,12 +54,14 @@ LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 # Relink when an installed static library changes.
 LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
 # tam-atom draws the window; its document view uses libtam-render's tables.
+# ATOM_PREFIX is where it is installed, when that is not where pkg-config says.
 ATOM_MIN = 0.6.35
-ifeq ($(shell $(PKG_CONFIG) --atleast-version=$(ATOM_MIN) tam-atom 2>/dev/null && echo yes),)
-$(error tam-file needs tam-atom $(ATOM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
+ATOM_PREFIX ?= $(shell $(PKG_CONFIG) --variable=prefix tam-atom 2>/dev/null)
+ifeq ($(shell $(PKG_CONFIG) --atleast-version=$(ATOM_MIN) $(ATOM_PREFIX)/lib/pkgconfig/tam-atom.pc 2>/dev/null && echo yes),)
+$(error tam-file needs tam-atom $(ATOM_MIN) or later; install it, or set ATOM_PREFIX to where it is)
 endif
-ATOM_CFLAGS := $(shell $(PKG_CONFIG) --cflags tam-atom)
-ATOM_DIR := $(shell $(PKG_CONFIG) --variable=libdir tam-atom)
+ATOM_CFLAGS := -I$(ATOM_PREFIX)/include
+ATOM_DIR := $(ATOM_PREFIX)/lib
 RENDER_DIR := $(shell $(PKG_CONFIG) --variable=libdir libtam-tui)
 WINDOW_ARCHIVES = $(ATOM_DIR)/libatom.a $(RENDER_DIR)/libtam-render.a
 ALL_LIBS = $(WINDOW_ARCHIVES) $(LIBTAM_LIBS) $(LIBTAM_ARCHIVES) -lm

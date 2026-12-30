@@ -11,7 +11,7 @@ three-pane Miller-column UX and async task model while following the
 shared Tamlinux key map -- before diverging to add Tamlinux-native
 features and omit unnecessary complexity.
 
-Status: 0.3.19 on branch dev browses, finds, sorts and opens files, and
+Status: 0.3.20 on branch dev browses, finds, sorts and opens files, and
 copies, moves, renames, composts and restores them one at a time. See
 ROADMAP.md.
 

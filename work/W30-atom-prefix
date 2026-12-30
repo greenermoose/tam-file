@@ -1,0 +1,29 @@
+W30 BUILD WITH ATOM_PREFIX (0.3.20)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  The plan Fred approved for text and windows: the next Tamlinux version
+  installs tam-file with its window.
+
+DONE
+
+  - The build takes ATOM_PREFIX, the folder where tam-atom is installed. Grow
+    keeps tam-atom outside pkg-config's folders and passes this to every
+    program with a window. The program itself is the same as 0.3.19.
+
+CHECKED
+
+  - make test, and make install from a clean copy as Grow calls it.
+
+FAILED
+
+  - 0.3.18 and 0.3.19 stop in Grow, asking for tam-atom.
+
+HANDOFF
+
+  - Pin this version with tam-bud 0.124.6, not 0.3.19.
