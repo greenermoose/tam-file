@@ -305,6 +305,7 @@ static void show(struct tf_window *w, enum way way)
 	if (strcmp(title, w->title) != 0) {
 		snprintf(w->title, sizeof w->title, "%s", title);
 		atom_win_title_set(w->win, title);
+		atom_win_header_subject_set(w->header, folder);
 	}
 	if (w->focus != ui->active && !atom_find_bar_is_open(w->bar)) {
 		w->focus = ui->active;
@@ -931,6 +932,7 @@ static bool build(struct tf_window *w)
 	};
 	atom_style(w->win, "flush");
 	atom_widget *all = column_box(w->win, ATOM_VERTICAL);
+	w->header = atom_win_header_add(all, "tam-file", TAM_FILE_VERSION);
 	w->outer = atom_panes_add(all, ATOM_HORIZONTAL);
 	atom_expand(w->outer, 1, 1);
 	w->inner = atom_panes_add(atom_panes_second(w->outer), ATOM_HORIZONTAL);
@@ -963,7 +965,7 @@ static bool build(struct tf_window *w)
 	atom_reader_wrap_set(w->reader, false);
 	w->bar = atom_find_bar_add(all, &bar);
 	w->status = atom_status_add(all);
-	if (!labels || !w->lists[0] || !w->lists[1] || !w->reader || !w->bar ||
+	if (!labels || !w->header || !w->lists[0] || !w->lists[1] || !w->reader || !w->bar ||
 	    !w->status)
 		return false;
 	double total = ratios[0] + ratios[1] + ratios[2];

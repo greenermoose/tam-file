@@ -54,7 +54,7 @@ LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 # Relink when an installed static library changes.
 LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
 # tam-atom draws the window; its document view uses libtam-render's tables.
-ATOM_MIN = 0.6.34
+ATOM_MIN = 0.6.35
 ifeq ($(shell $(PKG_CONFIG) --atleast-version=$(ATOM_MIN) tam-atom 2>/dev/null && echo yes),)
 $(error tam-file needs tam-atom $(ATOM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
 endif

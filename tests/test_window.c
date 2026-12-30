@@ -725,6 +725,26 @@ static void compost(void)
 	stop();
 }
 
+static void press_x(void)
+{
+	struct atom_rect g = atom_geometry(atom_win_header_close_get(win.header));
+	atom__test_pointer(win.win, g.x + g.w / 2, g.y + g.h / 2);
+	wind_button(ATOM_POINTER_LEFT);
+}
+
+/* The header names the program and the folder, and its X closes. */
+static void header(void)
+{
+	start();
+	step = "the header";
+	check(strcmp(atom_win_header_subject_get(win.header), wind.ui.folder) == 0);
+	wind_mouse(0, CENTER, "alpha");
+	check(strstr(atom_win_header_subject_get(win.header), "/alpha") != NULL);
+	press_x();
+	check(win.over && !wind.ui.running);
+	stop();
+}
+
 /* A copy long enough to be asked about while it runs. */
 static void quitting(void)
 {
@@ -741,6 +761,11 @@ static void quitting(void)
 		check(wind.ui.running && !win.over);
 		answer(false);
 		check(wind.ui.running && !win.over);
+		/* The X at the top asks the same question. */
+		press_x();
+		check(wind.ui.ask == TF_ASK_QUIT && !win.over);
+		wind_code(1, 0);
+		check(wind.ui.ask != TF_ASK_QUIT && wind.ui.running && !win.over);
 	}
 	/* However far it came, the source is whole and no part is left. */
 	step = "stopping";
@@ -960,6 +985,7 @@ int main(void)
 	menus();
 	compost();
 	quitting();
+	header();
 	opening();
 	pressing_while_finding();
 	changes();

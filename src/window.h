@@ -35,7 +35,7 @@ struct tf_window {
 	atom_widget *win, *outer, *inner; /* left | (center | right) */
 	atom_widget *lists[2];
 	atom_widget *details[7];
-	atom_widget *reader, *bar, *status;
+	atom_widget *header, *reader, *bar, *status;
 	struct tf_rows rows[2];
 	double shares[2];    /* of outer and inner, while a column is closed */
 	int focus;           /* the column that has the keyboard */
