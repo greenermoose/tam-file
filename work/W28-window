@@ -1,0 +1,55 @@
+W28 A WINDOW BESIDE THE TEXT (0.3.18)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: This record accompanies the change.
+
+GUIDANCE
+
+  Fred wants our programs to work well as text and in windows, aware of
+  where they run, on a modular code base. tam-view came first; this is the
+  second (Tamlinux D368, slice NB86): files open in the same face, and
+  closing them returns to the same place.
+
+DONE
+
+  - ui.c split: the core keeps the state and the actions, and asks its face
+    for a prompt, a question, a menu or a file to be opened. screen.c has
+    the drawing as it was. words.c has the words both show.
+  - window.c: three columns that can be dragged, titles that sort, a status
+    line, one bar for find, path and rename, menus and questions. The core
+    gets the same events as from the terminal.
+  - Folders on show are watched, and read again at most once a second.
+    Reading a folder again no longer scrolls the text on the right back to
+    its start, in both faces.
+  - A menu acts only on the entry it was opened for. If the folder changed
+    under it, it says so.
+  - --gui, --tui, interface.ini, and data/tam-file.desktop, which offers
+    tam-file for folders.
+
+CHECKED
+
+  - tests/test_window.c sends the same keys and clicks to the text and to the
+    window, each with its own tree, and compares place, choice, locks,
+    messages and, at the end, the files, those in Compost too. 1,009 checks.
+    Copy, replace, move, rename, delete and restore are among them, and
+    stopping a copy when quitting.
+  - Nine faults put into window.c by hand: all noticed.
+  - tests/headless.sh: a headless tam-pane at scales 1 and 1.5. Not one
+    wakeup while idle.
+  - test_ui passes with only its set-up changed.
+  - make test, make sanitize.
+  - As text it starts as fast as 0.3.17 within the noise (5 to 8 ms a run).
+    Stripped it is 839 KB, and was 376 KB: the window is linked in.
+
+FAILED
+
+  - A right click's folder would have stayed for a later Ctrl+V after the
+    menu was closed: a window's menu does not say that it was. Now any other
+    action forgets it.
+
+HANDOFF
+
+  - No dragging of files, no choosing of several, no tabs: as in the text.
+  - The clipboard between windows is not tested on a live desktop.

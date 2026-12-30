@@ -60,6 +60,19 @@ Since 0.3.17, `Alt+P` replaces `Ctrl+P` for entering a path. The command
 is still **Enter a path** under `Ctrl+E`. This frees `Ctrl+P` for Pause.
 `Ctrl+S` was replaced in 0.3.13 by plain `a`, `s`, `c` and `u`.
 
+## In a window (0.3.18)
+
+The keys are the same. The guide and the commands are one list, which
+narrows as you type. The mouse does this too:
+
+- A second press of a double click opens a file. The first press locks it,
+  and the second takes that back.
+- A right click on an entry opens its menu, under its name.
+- A press on a list ends a line being typed: a narrowed list stays narrowed,
+  and a rename or a path is dropped.
+- `Ctrl+C` copies the selected text when some is selected in the column on
+  the right, and the file otherwise.
+
 ## Copy, move and rename (0.3.14)
 
 One entry and one job at a time. Progress and `[ Stop ]` are on the bottom

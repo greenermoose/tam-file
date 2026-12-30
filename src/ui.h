@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * Three columns, drawn and driven through libtam-tui:
+ * The file manager without a screen: what its three columns hold, and what
+ * each action does. A face shows them and passes on what the user does, as
+ * libtam-tui's events: screen.c in a terminal and window.c in a window.
  *
  *   left    folders. The first row stands for the folder that holds the
  *           others: ".." opens it, and at the top it is "/" itself.
@@ -45,30 +47,38 @@ enum tf_column {
 
 struct tf_ui;
 
-/* One list, as the library asks for its rows. */
-struct tf_pane {
-	const struct tf_ui *ui;
-	int column;
-	bool show_time;
-	char cell[NAME_MAX + 3]; /* "/", the name, a sign and NUL */
-	char size[16];
-	char created[24];
-	char updated[24];
+/* What a face does for the core. */
+struct tf_face {
+	/* Ask for a line of text: TAM_TUI_EVENT_CHANGE while it is typed, then
+	 * SUBMIT or CANCEL. -1 if it cannot. */
+	int (*prompt)(void *data, const char *label, const char *submit,
+	              const char *initial);
+	/* Ask a question that No answers by itself, with TAM_TUI_EVENT_ANSWER
+	 * or CANCEL. -1 if it cannot. */
+	int (*confirm)(void *data, const char *question);
+	void (*help)(void *data);
+	/* Every action, or those for the entry chosen, under its name. */
+	void (*menu)(void *data, bool all);
+	/* The press being handled opened the menu. */
+	bool (*menu_open)(void *data);
+	void (*redraw)(void *data);
+	/* Show a file in the program for it. True when that worked. `why` gets
+	 * what there is to say, and stays "" for nothing. */
+	bool (*open)(void *data, const char *path, char *why, size_t cap);
+	void *data;
 };
 
 struct tf_ui {
 	const struct tf_config *cfg;
-	tam_tui_t *tui;
-	const tam_tui_actions_t *actions;
+	struct tf_face face;
 	char message[PATH_MAX + 64];
 	bool error;          /* the message is an error */
 	int active;          /* the column that keys go to */
-	bool open[3];        /* a narrow window closes columns */
+	bool open[3];        /* the face closes columns when it is narrow */
 	bool running;
 	char folder[PATH_MAX]; /* the folder shown in the center */
 	struct tf_browser browsers[2]; /* left and center */
 	tam_tui_list_t lists[2];
-	struct tf_pane panes[2];
 	struct tf_preview preview;
 	tam_tui_view_t view;
 	bool locked[2];      /* what the column's choice shows stays */
@@ -98,20 +108,30 @@ struct tf_ui {
 	size_t saved_count;
 };
 
-void tf_ui_init(struct tf_ui *ui, tam_tui_t *tui,
-                const tam_tui_actions_t *actions,
-                const struct tf_config *cfg, const char *startup_dir);
+/* Set up in `startup_dir`. A face then takes it: tf_screen_open or
+ * tf_window_open. */
+void tf_ui_init(struct tf_ui *ui, const struct tf_config *cfg,
+                const char *startup_dir);
 void tf_ui_close(struct tf_ui *ui);
 /* Read more of a folder or file that is still loading. */
 void tf_ui_step(struct tf_ui *ui);
 bool tf_ui_loading(const struct tf_ui *ui);
-/* Draw one frame. */
-int tf_ui_draw(struct tf_ui *ui);
+/* The rows named by an event are chosen before it is passed on: `target` is
+ * &ui->lists[column] or &ui->view. */
 void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev);
 /* Readable when the copy or move under way has news; -1 without one. */
 int tf_ui_job_fd(const struct tf_ui *ui);
 /* Take that news. */
 void tf_ui_job_step(struct tf_ui *ui);
+/* Read both folders again, standing where it stood. */
+void tf_ui_refresh(struct tf_ui *ui);
+/* The entry a column's choice is on, or NULL. */
+const struct tf_browser_entry *tf_ui_chosen(const struct tf_ui *ui, int column);
+/* Is this the row whose contents the next column shows? */
+bool tf_ui_is_shown(const struct tf_ui *ui, int column,
+                    const struct tf_browser_entry *entry);
+bool tf_is_top(const char *path);
+const char *tf_base_name(const char *path);
 /* Show a line at the bottom until the next action. */
 void tf_ui_message(struct tf_ui *ui, const char *text, bool error);
 

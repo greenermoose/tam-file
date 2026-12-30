@@ -3,10 +3,15 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W27
+Updated: 2026-12-30, with W28
 
 
 STATE
+
+  0.3.18 on dev (W28): the window. src/ui.c is the core and knows no
+  terminal; src/screen.c and src/window.c show it and pass on what the user
+  does. Typed in tam-last it opens a window; --tui keeps it in the
+  terminal. Needs libtam 0.61.1 and tam-atom 0.6.34. Not yet tried by Fred.
 
   0.3.17 on dev (W27): Alt+P opens the path prompt. The key audit,
   UI and PTY tests pass. Built for development verification.
@@ -97,6 +102,8 @@ NEXT
 
 WAITING FOR FRED
 
+  - Try 0.3.18 in a window: open files and folders, right click, drag the
+    columns, rename, delete and restore.
   - Try 0.3.16: Delete to Compost, Open Compost, and Ctrl+Z restore
     (including across filesystems and name clashes).
   - Try 0.3.15: right click a folder and Paste.

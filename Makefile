@@ -33,12 +33,16 @@ PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
+DATADIR ?= $(PREFIX)/share
+DESKTOP = tam-file.desktop
+# A tam-pane build for the headless check; skipped when it is missing.
+TAM_PANE ?= ../tam-pane/build/tam-pane
 B ?= build
 PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
 # libtam and its terminal interface, libtam-tui, linked statically.
-LIBTAM_MIN = 0.53.0
+LIBTAM_MIN = 0.61.1
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
 LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
@@ -49,19 +53,29 @@ LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
 LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 # Relink when an installed static library changes.
 LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
+# tam-atom draws the window; its document view uses libtam-render's tables.
+ATOM_MIN = 0.6.34
+ifeq ($(shell $(PKG_CONFIG) --atleast-version=$(ATOM_MIN) tam-atom 2>/dev/null && echo yes),)
+$(error tam-file needs tam-atom $(ATOM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
+endif
+ATOM_CFLAGS := $(shell $(PKG_CONFIG) --cflags tam-atom)
+ATOM_DIR := $(shell $(PKG_CONFIG) --variable=libdir tam-atom)
+RENDER_DIR := $(shell $(PKG_CONFIG) --variable=libdir libtam-tui)
+WINDOW_ARCHIVES = $(ATOM_DIR)/libatom.a $(RENDER_DIR)/libtam-render.a
+ALL_LIBS = $(WINDOW_ARCHIVES) $(LIBTAM_LIBS) $(LIBTAM_ARCHIVES) -lm
 endif
 
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -DTAM_FILE_VERSION='"$(VERSION)"' \
-	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
+	-Isrc $(LIBTAM_CFLAGS) $(ATOM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/config.c src/ui.c src/browser.c src/preview.c src/binds.c \
+CORE_SRCS = src/config.c src/ui.c src/words.c src/screen.c src/window.c src/browser.c src/preview.c src/binds.c \
 	src/opener.c src/ops.c src/trash.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_config test_browser test_preview test_ui test_binds test_ops \
-	test_trash
+	test_trash test_window
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 PTY_TEST = $(B)/tests/test_pty
 
@@ -74,18 +88,18 @@ _all:
 	+@$(RUN_STAGE) "Build tam-file" $(MAKE) $(PAR) --no-print-directory $(B)/tam-file
 
 # These two print the version.
-$(addprefix $(B)/,main.o ui.o): VERSION
+$(addprefix $(B)/,main.o screen.o): VERSION
 
 $(B)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/tam-file: $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_ARCHIVES)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_LIBS)
+$(B)/tam-file: $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_ARCHIVES) $(WINDOW_ARCHIVES)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(ALL_LIBS)
 
-$(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM_ARCHIVES)
+$(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM_ARCHIVES) $(WINDOW_ARCHIVES)
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(ALL_LIBS)
 
 # Run every test against the build in $(B).
 check:
@@ -97,6 +111,7 @@ _check:
 	@$(RUN_STAGE) "CLI tests" env TAM_FILE_SANITIZE="$(TAM_FILE_SANITIZE)" sh tests/cli.sh "$(B)/tam-file" "$(VERSION)"
 	@$(RUN_STAGE) "Pseudo-terminal test" $(PTY_TEST) "$(B)/tam-file"
 ifneq ($(TAM_FILE_SANITIZE),1)
+	@$(RUN_STAGE) "Headless check" sh tests/headless.sh "$(B)/tam-file" "$(TAM_PANE)"
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-file" "$(VERSION)"
 endif
 
@@ -118,13 +133,13 @@ install:
 
 _install:
 	+@$(RUN_STAGE) "Build tam-file" $(MAKE) $(PAR) --no-print-directory $(B)/tam-file
-	@$(RUN_STAGE) "Install tam-file" install -Dm755 $(B)/tam-file $(DESTDIR)$(BINDIR)/tam-file
+	@$(RUN_STAGE) "Install tam-file" sh -c 'install -Dm755 "$$1" "$$2" && install -Dm644 "$$3" "$$4"' _ $(B)/tam-file $(DESTDIR)$(BINDIR)/tam-file data/$(DESKTOP) $(DESTDIR)$(DATADIR)/applications/$(DESKTOP)
 
 uninstall:
 	+@$(RUN_SESSION) "tam-file: uninstall" $(MAKE) --no-print-directory _uninstall
 
 _uninstall:
-	@$(RUN_STAGE) "Uninstall tam-file" rm -f $(DESTDIR)$(BINDIR)/tam-file
+	@$(RUN_STAGE) "Uninstall tam-file" rm -f $(DESTDIR)$(BINDIR)/tam-file $(DESTDIR)$(DATADIR)/applications/$(DESKTOP)
 
 clean:
 	+@$(RUN_SESSION) "tam-file: clean" $(MAKE) --no-print-directory _clean

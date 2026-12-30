@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * tam-file: a pure C17 terminal file manager.
+ * tam-file: a pure C17 file manager, as text in a terminal or in a window.
  *
  * Exit status: 0 done, 1 a config or runtime error, 2 a usage error.
  */
 #include "config.h"
-#include "ui.h"
+#include "screen.h"
+#include "window.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -15,10 +16,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <tam.h>
+#include <tam_ui.h>
 #include <tam_uni.h>
 #include <tam_tty.h>
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 53
-#error "tam-file needs libtam 0.53.0 or later"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 61
+#error "tam-file needs libtam 0.61.1 or later"
 #endif
 #include <sys/epoll.h>
 #include <unistd.h>
@@ -30,9 +32,15 @@
 static void usage(FILE *fp)
 {
 	fprintf(fp,
-		"usage: tam-file [-c FILE] [--config-dir DIR] [DIR]\n"
+		"usage: tam-file [--gui | --tui] [-c FILE] [--config-dir DIR] [DIR]\n"
+		"\n"
+		"Typed in tam-last, it opens a window. In tam-balm, on the console or\n"
+		"over SSH it is text in the terminal.\n"
 		"\n"
 		"Options:\n"
+		"  --gui             open a window\n"
+		"  --tui             use text; or set tam-file = tui in\n"
+		"                    ~/.config/tamlinux/interface.ini\n"
 		"  -c, --config FILE use FILE instead of\n"
 		"                    $XDG_CONFIG_HOME/tamlinux/tam-file/"
 		"tam-file.ini\n"
@@ -51,7 +59,7 @@ static void usage(FILE *fp)
 
 static int parse_args(int argc, char **argv, const char **config_file,
                       const char **config_dir, const char **startup_dir,
-                      bool *binds)
+                      bool *binds, tam_ui_t *ask)
 {
 	*config_file = NULL;
 	*config_dir = NULL;
@@ -62,6 +70,8 @@ static int parse_args(int argc, char **argv, const char **config_file,
 		const char *arg = argv[i];
 		if (strcmp(arg, "--version") == 0 || strcmp(arg, "-h") == 0 ||
 		    strcmp(arg, "--help") == 0)
+			continue;
+		if (tam_ui_option(arg, ask))
 			continue;
 		if (strcmp(arg, "--binds") == 0) {
 			*binds = true;
@@ -109,16 +119,17 @@ static void reload_keys(struct tf_ui *ui, tam_tui_actions_t *actions)
 		tf_ui_message(ui, "Keys reloaded", false);
 }
 
-static void handle(struct tf_ui *ui, tam_tui_actions_t *actions,
+static void handle(struct tf_screen *screen, tam_tui_actions_t *actions,
                    const tam_tui_event_t *ev)
 {
+	struct tf_ui *ui = screen->ui;
 	if (ev->type == TAM_TUI_EVENT_ACTION &&
 	    strcmp(ev->action, "reload-keys") == 0)
 		reload_keys(ui, actions);
 	else
 		tf_ui_event(ui, ev);
 	if (ui->running)
-		(void)tf_ui_draw(ui);
+		(void)tf_screen_draw(screen);
 }
 
 /* The terminal watches one descriptor besides itself: an epoll set holding
@@ -130,9 +141,10 @@ static void add_watch(int set, int fd)
 		(void)epoll_ctl(set, EPOLL_CTL_ADD, fd, &event);
 }
 
-static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
+static int run(struct tf_screen *screen, tam_tty_t *tty, tam_tui_actions_t *actions,
                int keys_fd, int set)
 {
+	struct tf_ui *ui = screen->ui;
 	unsigned char buf[512];
 	while (ui->running) {
 		/* Closing a job's pipe takes it out of the set; adding one that
@@ -140,17 +152,17 @@ static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
 		add_watch(set, tf_ui_job_fd(ui));
 		bool loading = tf_ui_loading(ui);
 		/* 50 ms is how a lone Escape is told from a key sequence. */
-		int timeout = tam_tui_waiting(ui->tui) ? 50 : loading ? 0 : -1;
+		int timeout = tam_tui_waiting(screen->tui) ? 50 : loading ? 0 : -1;
 		int n = tam_tty_read(tty, buf, sizeof buf, timeout);
 		tam_tui_event_t ev;
 		if (n == 0) {
 			if (timeout == 50)
 				while (ui->running &&
-				       tam_tui_timeout(ui->tui, &ev) == 1)
-					handle(ui, actions, &ev);
+				       tam_tui_timeout(screen->tui, &ev) == 1)
+					handle(screen, actions, &ev);
 			if (loading) {
 				tf_ui_step(ui);
-				(void)tf_ui_draw(ui);
+				(void)tf_screen_draw(screen);
 			}
 			continue;
 		}
@@ -161,14 +173,14 @@ static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
 			    tam_tui_keys_signaled(actions, keys_fd))
 				reload_keys(ui, actions);
 			tf_ui_job_step(ui);
-			(void)tf_ui_draw(ui);
+			(void)tf_screen_draw(screen);
 			continue;
 		}
 		if (n == TAM_TTY_RESIZED) {
 			int rows, cols;
 			(void)tam_tty_size(tty, &rows, &cols);
-			(void)tam_tui_resize(ui->tui, rows, cols);
-			(void)tf_ui_draw(ui);
+			(void)tam_tui_resize(screen->tui, rows, cols);
+			(void)tf_screen_draw(screen);
 			continue;
 		}
 		if (n < 0) {
@@ -180,17 +192,17 @@ static int run(struct tf_ui *ui, tam_tty_t *tty, tam_tui_actions_t *actions,
 		}
 		size_t off = 0;
 		while (off < (size_t)n && ui->running) {
-			int took = tam_tui_feed(ui->tui, buf + off,
+			int took = tam_tui_feed(screen->tui, buf + off,
 			                        (size_t)n - off);
 			if (took <= 0)
 				break;
 			off += (size_t)took;
-			while (ui->running && tam_tui_next(ui->tui, &ev) == 1)
-				handle(ui, actions, &ev);
+			while (ui->running && tam_tui_next(screen->tui, &ev) == 1)
+				handle(screen, actions, &ev);
 		}
 		if (tf_ui_loading(ui)) {
 			tf_ui_step(ui);
-			(void)tf_ui_draw(ui);
+			(void)tf_screen_draw(screen);
 		}
 	}
 	return 0;
@@ -219,8 +231,9 @@ int main(int argc, char **argv)
 	const char *config_dir_override = NULL;
 	const char *startup_dir = NULL;
 	bool binds = false;
+	tam_ui_t ask = TAM_UI_AUTO;
 	if (parse_args(argc, argv, &config_file, &config_dir_override,
-	               &startup_dir, &binds) < 0) {
+	               &startup_dir, &binds, &ask) < 0) {
 		usage(stderr);
 		return 2;
 	}
@@ -279,6 +292,34 @@ int main(int argc, char **argv)
 		startup_dir = cfg.startup_dir;
 	}
 
+	char why[256] = "";
+	const tam_ui_where_t where = {
+		.program = "tam-file", .ask = ask,
+		.in_tty = isatty(STDIN_FILENO) != 0,
+		.out_tty = isatty(STDOUT_FILENO) != 0
+	};
+	tam_ui_t face = tam_ui_choose(&where, NULL, why, sizeof why);
+	if (*why && !*key_err)
+		snprintf(key_err, sizeof key_err, "%s", why);
+	if (face == TAM_UI_GUI) {
+		int code = tf_window_run(&cfg, actions, startup_dir, key_err, why,
+		                         sizeof why);
+		if (code != TF_NO_WINDOW) {
+			tf_config_free(&cfg);
+			return code;
+		}
+		/* Text will do when there is a terminal for it. */
+		if (!where.in_tty || !where.out_tty) {
+			fprintf(stderr, "tam-file: cannot open a window: %s\n", why);
+			tam_tui_actions_free(actions);
+			tf_config_free(&cfg);
+			return 1;
+		}
+		if (!*key_err)
+			snprintf(key_err, sizeof key_err,
+			         "Cannot open a window: %.220s", why);
+	}
+
 	tam_tty_t tty;
 	tam_tui_t *tui = NULL;
 	if (tam_tty_open(&tty, STDIN_FILENO, STDOUT_FILENO) == 0) {
@@ -295,17 +336,19 @@ int main(int argc, char **argv)
 	}
 
 	static struct tf_ui ui;
-	tf_ui_init(&ui, tui, actions, &cfg, startup_dir);
+	static struct tf_screen screen;
+	tf_ui_init(&ui, &cfg, startup_dir);
+	tf_screen_open(&screen, &ui, tui, actions);
 	if (*key_err)
 		tf_ui_message(&ui, key_err, true);
 	tf_ui_step(&ui);
-	(void)tf_ui_draw(&ui);
+	(void)tf_screen_draw(&screen);
 	/* Without a watch, Commands still has Reload keys. */
 	int keys_fd = tam_tui_keys_watch(actions);
 	int set = epoll_create1(EPOLL_CLOEXEC);
 	add_watch(set, keys_fd);
 	tam_tty_watch_fd(&tty, set);
-	int status = run(&ui, &tty, actions, keys_fd, set);
+	int status = run(&screen, &tty, actions, keys_fd, set);
 	tam_tty_watch_fd(&tty, -1);
 	if (set >= 0)
 		close(set);

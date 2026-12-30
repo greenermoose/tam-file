@@ -3,7 +3,7 @@
  * Every task by keyboard and every control by mouse: terminal bytes go
  * into a screen drawn in memory, and the checks read its cells.
  */
-#include "ui.h"
+#include "screen.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -17,6 +17,7 @@
 #define COLS 80
 
 static struct tf_ui ui;
+static struct tf_screen screen;
 static struct tf_config cfg;
 static tam_tui_actions_t *actions;
 static tam_tui_t *tui;
@@ -88,7 +89,7 @@ static void settle(void)
 {
 	while (tf_ui_loading(&ui))
 		tf_ui_step(&ui);
-	check_at(tf_ui_draw(&ui) == 0, __LINE__, "draw");
+	check_at(tf_screen_draw(&screen) == 0, __LINE__, "draw");
 }
 
 static void deliver(const tam_tui_event_t *ev)
@@ -266,7 +267,8 @@ static void start(const char *keymap)
 	};
 	tui = tam_tui_open(&options);
 	check(tui != NULL);
-	tf_ui_init(&ui, tui, actions, &cfg, root);
+	tf_ui_init(&ui, &cfg, root);
+	tf_screen_open(&screen, &ui, tui, actions);
 	settle();
 }
 

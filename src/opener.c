@@ -7,7 +7,7 @@
 #include <string.h>
 #include <tam.h>
 
-bool tf_open_file(tam_tui_t *tui, const char *path, char *why, size_t cap)
+bool tf_open_here(tam_tui_t *tui, const char *path, char *why, size_t cap)
 {
 	/* tam-open waits for Enter when it leaves text to read: the next frame
 	 * covers it. */
@@ -37,4 +37,19 @@ bool tf_open_file(tam_tui_t *tui, const char *path, char *why, size_t cap)
 		snprintf(why, cap, "tam-open could not show it (status %d)",
 		         status);
 	return error == 0 && status == 0;
+}
+
+bool tf_open_beside(const char *path, char *why, size_t cap)
+{
+	const char *const argv[] = { "tam-open", "--", path, NULL };
+	if (tam_spawn_detached(argv) == 0) {
+		const char *slash = strrchr(path, '/');
+		snprintf(why, cap, "Opening %.200s", slash ? slash + 1 : path);
+		return true;
+	}
+	if (errno == ENOENT)
+		snprintf(why, cap, "Cannot open files: tam-open is not installed");
+	else
+		snprintf(why, cap, "Cannot start tam-open: %s", strerror(errno));
+	return false;
 }

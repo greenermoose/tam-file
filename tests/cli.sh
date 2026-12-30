@@ -53,6 +53,17 @@ printf '\021' | "$bin" --config-dir "$tmp/config" "$tmp/tree" \
 grep -q 'visible-dir' "$tmp/tree.out" ||
 	fail "directory startup did not render a real directory"
 
+# Without a display, a window that was asked for is an error here, since there
+# is no terminal to use instead.
+if env -u WAYLAND_SOCKET WAYLAND_DISPLAY=none XDG_RUNTIME_DIR="$tmp" \
+	"$bin" --gui "$tmp/tree" </dev/null >"$tmp/gui.out" 2>"$tmp/gui.err"; then
+	fail "--gui without a display succeeded"
+fi
+grep -q 'cannot open a window' "$tmp/gui.err" || fail "no reason for no window"
+printf '\021' | "$bin" --tui --config-dir "$tmp/config" "$tmp/tree" \
+	>"$tmp/tui.out" 2>"$tmp/tui.err" || fail "--tui did not run"
+cmp -s "$tmp/tui.out" "$tmp/tree.out" || fail "--tui is not the same text"
+
 mkdir -p "$tmp/bad"
 cat >"$tmp/bad/tam-file.ini" <<'EOF'
 [general]
@@ -71,11 +82,10 @@ if [ "${TAM_FILE_SANITIZE:-}" != 1 ] &&
 	[ "$rc" -eq 0 ] || fail "readelf -d exited $rc"
 	needed=$(sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p' "$tmp/dynamic")
 	[ -n "$needed" ] || fail "readelf found no dynamic dependencies"
-	[ "$(printf '%s\n' "$needed" | wc -l)" -eq 1 ] ||
-		fail "binary links more than one library: $needed"
-	if ! printf '%s\n' "$needed" |
-		LC_ALL=C grep -Eq '^(libc\.so|libc\.so\.[0-9]+|libc\.musl-[A-Za-z0-9_-]+\.so\.[0-9]+)$'; then
-		fail "binary links a library other than libc: $needed"
+	# The window needs the mathematics that glibc keeps beside its libc.
+	if printf '%s\n' "$needed" |
+		LC_ALL=C grep -Evq '^(lib[cm]\.so|lib[cm]\.so\.[0-9]+|libc\.musl-[A-Za-z0-9_-]+\.so\.[0-9]+)$'; then
+		fail "binary links a library other than libc and libm: $needed"
 	fi
 fi
 
