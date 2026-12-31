@@ -168,7 +168,7 @@ int main(void)
 	atom_emit(w.find_entry, ATOM_CHANGED);
 	pump(awin);
 	check(ui.find.count == 1);
-	check(atom_visible_get(w.sec_lists[TF_SEC_MATCHES]));
+	check(atom_visible_get(w.left_list));
 	click_widget(awin, w.regex_btn);
 	check(ui.find_regex);
 	click_widget(awin, w.clear_btn);
@@ -231,7 +231,14 @@ int main(void)
 
 	/* 6. History section shows clicked entries */
 	check(ui.history_count >= 2);
-	check(atom_visible_get(w.sec_lists[TF_SEC_HISTORY]));
+	check(atom_visible_get(w.left_list));
+
+	/* 7. Collapsing Explorer leaves zero gap before History */
+	tf_ui_explorer_toggle(&ui, 0); /* collapse / */
+	tf_ui_action_run(&ui, "refresh");
+	pump(awin);
+	/* 1 Matches hdr + 1 Explorer hdr + 1 "/" row + 1 History hdr = 4 rows before History items */
+	check(tf_tree_count(&ui.tree) == 1);
 
 	tf_window_close(&w);
 	tf_ui_close(&ui);

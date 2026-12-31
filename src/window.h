@@ -39,11 +39,18 @@ struct tf_window {
 	bool syncing_find, regex_on, find_err_on;
 	/* Main 3-column split */
 	atom_widget *outer, *inner;
-	/* Left column: Matches, Explorer, History */
-	atom_widget *sec_hdr[TF_SEC_COUNT];
-	atom_widget *sec_lists[TF_SEC_COUNT];
-	struct tf_win_rows sec_rows[TF_SEC_COUNT];
-	char sec_hdr_text[TF_SEC_COUNT][64];
+	/* Left column: unified collapsible Matches, Explorer, History canvas */
+	atom_widget *left_list;
+	size_t left_total;
+	size_t left_cur;
+	size_t left_top;     /* first visible row */
+	int left_row_h;      /* device pixels per row */
+	int left_page;       /* rows wholly in view */
+	bool left_active;
+	size_t left_counts[TF_SEC_COUNT];
+	unsigned left_open_mask;
+	char left_sel_path[PATH_MAX];
+	int left_sel_sec;
 	/* Center column: mode bar + folder table + file reader */
 	atom_widget *center_bar, *center_info;
 	atom_widget *raw_btn, *render_btn;
