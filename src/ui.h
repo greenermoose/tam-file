@@ -164,6 +164,13 @@ struct tf_ui {
 	char held[PATH_MAX];
 	bool held_cut;
 	char paste_into[PATH_MAX];
+	char **paste_queue;
+	size_t paste_queue_count;
+	size_t paste_queue_pos;
+	bool paste_queue_cut;
+	char paste_queue_dest[PATH_MAX];
+	char **cut_done_paths;
+	size_t cut_done_count;
 	char renaming[PATH_MAX];
 	char last_trashed[NAME_MAX + 1];
 

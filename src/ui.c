@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _DEFAULT_SOURCE
 #include "ui.h"
+#include "clip.h"
 #include "trash.h"
 
 #include <errno.h>
@@ -188,7 +189,7 @@ static void push_action(struct tf_ui *ui, const char *id, const char *label,
 static void rebuild_actions(struct tf_ui *ui)
 {
 	ui->action_count = 0;
-	bool has_held = ui->held[0] != '\0';
+	bool has_held = ui->held[0] != '\0' || tf_clip_available();
 	bool is_root = tf_is_top(ui->selected_path);
 	bool in_compost = tf_trash_is_files_dir(ui->selected_dir);
 	bool is_dir = ui->selected_kind == TF_ENTRY_DIRECTORY;
@@ -926,10 +927,58 @@ void tf_ui_init(struct tf_ui *ui, const struct tf_config *cfg,
 	}
 }
 
+static void clear_paste_queue(struct tf_ui *ui)
+{
+	if (ui->paste_queue) {
+		for (size_t i = 0; i < ui->paste_queue_count; i++)
+			free(ui->paste_queue[i]);
+		free(ui->paste_queue);
+		ui->paste_queue = NULL;
+	}
+	ui->paste_queue_count = 0;
+	ui->paste_queue_pos = 0;
+	ui->paste_queue_cut = false;
+	ui->paste_queue_dest[0] = '\0';
+}
+
+static void clear_cut_done(struct tf_ui *ui)
+{
+	if (ui->cut_done_paths) {
+		for (size_t i = 0; i < ui->cut_done_count; i++)
+			free(ui->cut_done_paths[i]);
+		free(ui->cut_done_paths);
+		ui->cut_done_paths = NULL;
+	}
+	ui->cut_done_count = 0;
+}
+
+static void record_cut_done(struct tf_ui *ui, const char *path)
+{
+	char **next = realloc(ui->cut_done_paths, (ui->cut_done_count + 1) * sizeof(*next));
+	if (!next)
+		return;
+	ui->cut_done_paths = next;
+	ui->cut_done_paths[ui->cut_done_count] = strdup(path);
+	if (ui->cut_done_paths[ui->cut_done_count])
+		ui->cut_done_count++;
+}
+
+static void finish_paste_queue_cuts(struct tf_ui *ui)
+{
+	if (ui->cut_done_count > 0) {
+		tf_clip_notify_cut_done((const char *const *)ui->cut_done_paths,
+		                        ui->cut_done_count);
+		tf_clip_clear();
+		clear_cut_done(ui);
+	}
+}
+
 void tf_ui_close(struct tf_ui *ui)
 {
 	struct tf_result result;
 	tf_job_stop(&ui->job, &result);
+	clear_paste_queue(ui);
+	clear_cut_done(ui);
 	tf_tree_free(&ui->tree);
 	tf_find_free(&ui->find);
 	tf_browser_cancel(&ui->center);
@@ -968,6 +1017,7 @@ static void hold(struct tf_ui *ui, bool cut)
 	}
 	snprintf(ui->held, sizeof ui->held, "%s", path);
 	ui->held_cut = cut;
+	(void)tf_clip_publish_file(cut ? TF_CLIP_CUT : TF_CLIP_COPY, path);
 	rebuild_actions(ui);
 	snprintf(text, sizeof text, "%s %.255s; Ctrl+V pastes it",
 	         cut ? "Cut" : "Copied", tf_base_name(path));
@@ -1063,17 +1113,67 @@ static void begin(struct tf_ui *ui, const struct tf_op *op)
 	}
 }
 
+static void begin(struct tf_ui *ui, const struct tf_op *op);
+
+static void paste_next_queued(struct tf_ui *ui)
+{
+	while (ui->paste_queue_pos < ui->paste_queue_count) {
+		const char *src = ui->paste_queue[ui->paste_queue_pos++];
+		struct tf_op op = { .move = ui->paste_queue_cut };
+		snprintf(op.from, sizeof op.from, "%s", src);
+		if (!join(op.to, ui->paste_queue_dest, tf_base_name(src))) {
+			tf_ui_message(ui, "That path is too long", true);
+			continue;
+		}
+		if (strcmp(op.from, op.to) == 0) {
+			if (ui->paste_queue_count == 1)
+				tf_ui_message(ui, "It is already in that folder", false);
+			continue;
+		}
+		begin(ui, &op);
+		if (busy(ui) || ui->ask == TF_ASK_REPLACE)
+			return;
+	}
+	finish_paste_queue_cuts(ui);
+	clear_paste_queue(ui);
+}
+
 static void paste(struct tf_ui *ui, const char *into)
 {
 	if (busy(ui))
 		return;
+	clear_paste_queue(ui);
+	clear_cut_done(ui);
+
+	const char *dest = *into ? into : ui->selected_dir;
+	char (*clip_paths)[PATH_MAX] = calloc(TF_CLIP_MAX_PATHS, sizeof(*clip_paths));
+	enum tf_clip_op clip_op = TF_CLIP_NONE;
+	size_t clip_count = 0;
+	bool from_clip = clip_paths &&
+		tf_clip_read_files(&clip_op, clip_paths, TF_CLIP_MAX_PATHS, &clip_count);
+
+	if (from_clip && clip_count > 0) {
+		ui->paste_queue = calloc(clip_count, sizeof(*ui->paste_queue));
+		if (ui->paste_queue) {
+			for (size_t i = 0; i < clip_count; i++)
+				ui->paste_queue[i] = strdup(clip_paths[i]);
+			ui->paste_queue_count = clip_count;
+			ui->paste_queue_pos = 0;
+			ui->paste_queue_cut = (clip_op == TF_CLIP_CUT);
+			snprintf(ui->paste_queue_dest, sizeof ui->paste_queue_dest, "%s", dest);
+		}
+		free(clip_paths);
+		paste_next_queued(ui);
+		return;
+	}
+	free(clip_paths);
+
 	if (!*ui->held) {
 		tf_ui_message(ui, "Nothing to paste; copy or cut first", false);
 		return;
 	}
 	struct tf_op op = { .move = ui->held_cut };
 	snprintf(op.from, sizeof op.from, "%s", ui->held);
-	const char *dest = *into ? into : ui->selected_dir;
 	if (!join(op.to, dest, tf_base_name(ui->held))) {
 		tf_ui_message(ui, "That path is too long", true);
 		return;
@@ -1270,14 +1370,28 @@ static void finish_op(struct tf_ui *ui, const struct tf_op *op,
 		         result->what, why);
 		break;
 	}
-	if (op->move && result->status == TF_DONE &&
-	    strcmp(ui->held, op->from) == 0)
-		ui->held[0] = '\0';
+	if (op->move && result->status == TF_DONE) {
+		if (strcmp(ui->held, op->from) == 0)
+			ui->held[0] = '\0';
+		if (ui->paste_queue_count > 0 && ui->paste_queue_cut) {
+			record_cut_done(ui, op->from);
+		} else {
+			const char *done_one[1] = { op->from };
+			tf_clip_notify_cut_done(done_one, 1);
+			tf_clip_clear();
+		}
+	}
 	if (result->status == TF_DONE)
 		show_result(ui, op->to);
 	else
 		refresh_all(ui);
 	tf_ui_message(ui, text, error);
+	if (ui->paste_queue_count > 0 && result->status != TF_CANCELLED)
+		paste_next_queued(ui);
+	else if (ui->paste_queue_count > 0 && result->status == TF_CANCELLED) {
+		finish_paste_queue_cuts(ui);
+		clear_paste_queue(ui);
+	}
 }
 
 static void trash_selected(struct tf_ui *ui)
@@ -1361,8 +1475,11 @@ static void answer(struct tf_ui *ui, bool yes)
 {
 	enum tf_ask ask = ui->ask;
 	ui->ask = TF_ASK_NOTHING;
-	if (!yes)
+	if (!yes) {
+		if (ask == TF_ASK_REPLACE && ui->paste_queue_count > 0)
+			paste_next_queued(ui);
 		return;
+	}
 	if (ask == TF_ASK_REPLACE) {
 		ui->pending.replace = true;
 		begin(ui, &ui->pending);
