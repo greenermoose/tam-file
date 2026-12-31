@@ -5,8 +5,10 @@ Run make check here, then make run. With the files folder linked into
 For one window outside the showcase run ./viewer places (or today, focus,
 columns). The viewer uses tam-atom and a fixed sample tree in memory.
 Nothing in the tree is connected to your files. Today models the existing
-layout. The metadata and document excerpts are examples. The picture is
-represented by its caption and dimensions. No file operations run.
+layout, sortable columns, click/double-click timing, and metadata preview.
+The photo preview (Tidepool.jpg) and PDF page 1 (Field guide.pdf) are
+synthetic vector drawings in graphical mode with text fallbacks at 80x24.
+No file operations run.
 
 The graphical showcase changes the dock process when you switch designs.
 The viewer launcher keeps that process running the real dock and opens a
@@ -16,24 +18,43 @@ screen in the showcase. Meta+T returns a floating window to tiling.
 
 TRY
 
-  Start in ~/Code/tamlinux/tam-file. Hover over src and tests. Click to
-  hold a preview, then move to another row. A star marks the locked row.
-  Click the held row again to enter a directory or read a file. Escape
-  releases a lock. Pointing at a sibling explores it unless locked.
-  Places and breadcrumbs require a click. Open a document and check Recent.
+  Start in ~/Code/tamlinux/tam-file. Hover over src, tests, and shared@.
+  Single-clicking a folder enters it immediately; single-clicking a valid
+  link follows it; single-clicking a file locks its preview (* marks the
+  locked row, and moving across rows keeps the held preview). A slow
+  second click unlocks it without opening. A fast double-click opens the
+  file. Escape releases a lock or closes an expanded preview. Click a
+  column header (Name, Size, Created, Updated) to sort or reverse order.
+  Pointing at a sibling explores it unless locked. Places and breadcrumbs
+  require a click.
 
-  P             Places
-  Tab          Switch between navigation and the file list
-  Up, Down     Choose a row
-  Right, Enter Open
-  Left         Parent folder
-  B            Back
-  L            Toggle preview lock
-  Space        Expand or restore preview
-  PgUp, PgDn   Scroll preview
-  Escape       Return from preview, dismiss navigation or release lock
-  T            Limit the canvas to 80 columns and 24 rows, or restore
+  Check these synthetic samples too:
+  - ~/Private                  Inaccessible folder (Permission denied)
+  - ~/Code/tamlinux/tam-file/shared@   Valid symlink to ~/Documents/Maps
+  - ~/Downloads/Latest guide.pdf@      Valid symlink to Field guide.pdf
+  - ~/Downloads/Last report@           Broken link (missing target)
+  - ~/Downloads/Pipe, demo.sock        Special files (never read)
+  - ~/Documents                        Long folder (listing + sidebar scroll)
+  - Recent                             Duplicate README and Notes.md names
+  - ~/Pictures/Tidepool.jpg            Sample image preview
+  - ~/Documents/Field guide.pdf        Sample PDF page 1 preview
+  - Compost/Draft.txt                  Origin path and composted time
+  - ~/Empty                            Empty folder state
 
-Compare wide, tiled and tall windows. T represents a terminal in the
-graphical viewer when the window has room. It does not launch a TUI.
+  P             Places (opens drawer when narrow; click outside or Esc closes)
+  Tab           Switch between navigation and the file list
+  Up, Down      Move selection (preview lock stays held)
+  Home, End     Jump to first or last row / top or bottom of expanded preview
+  Right, Enter  Open folder, follow link, or open file
+  Left, Bksp    Parent folder
+  B             Back (restores previous folder and row)
+  S, R          Cycle sort column / reverse sort order
+  L             Toggle preview lock on current row
+  Space         Expand or restore preview
+  PgUp, PgDn    Scroll preview (normal and expanded)
+  Escape        Return from preview, dismiss navigation, or release lock
+  T             Limit the canvas to 80 columns and 24 rows, or restore
+
+Compare wide, tiled, tall, and narrow windows. T represents a terminal in
+the graphical viewer when the window has room. It does not launch a TUI.
 For a compact layout in Columns, Rec opens Recent and Bin opens Compost.

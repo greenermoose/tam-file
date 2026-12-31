@@ -3,10 +3,16 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W31
+Updated: 2026-12-30, with W32
 
 
 STATE
+
+  0.3.22 on dev (W32). File viewer Workshop comparison completed under
+  playpen/workshop (baseline parity, sortable columns, timed double-click,
+  keyboard parity, full synthetic sample cases, vector photo and PDF page 1
+  previews, extended checks). Production behavior is unchanged. Ready for
+  Fred to run tam-workshop files and choose a design.
 
   0.3.21 on dev (W31). File viewer Workshop under playpen/workshop.
   Production behavior is unchanged. The first pass is ready to compare.
@@ -105,16 +111,17 @@ STATE
 
 NEXT
 
-  Workshop track: read plans/P07-file-viewer.md, then run
-  make -C playpen/workshop check. Start with baseline click behavior.
-  See playpen/workshop/WORKFLOW.md for the handoff procedure.
+  Workshop track: comparison complete at 0.3.22. Waiting for Fred to run
+  tam-workshop files (or make -C playpen/workshop run) and record a design
+  choice in plans/P07-file-viewer.md.
 
   1. F2 on the Linux console: libtam's key parser does not read ESC [ [ B.
 
 
 WAITING FOR FRED
 
-  - Compare the four file viewer trials. No design chosen yet.
+  - Compare the four file viewer trials via tam-workshop files. No design
+    chosen yet.
 
   - Try 0.3.18 in a window: open files and folders, right click, drag the
     columns, rename, delete and restore.

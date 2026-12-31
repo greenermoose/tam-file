@@ -1,8 +1,9 @@
 # P07 — File viewer Workshop
 
-**In progress · 2026-12-30 · first pass at 0.3.21.** Supporting plan,
-independent of PH03 and PH04. Fred requested a trial and an agent handoff.
-No layout has been chosen. No production version or stage is assigned.
+**Ready for Fred's choice · 2026-12-30 · 0.3.22.** Supporting plan,
+independent of PH03 and PH04. Both the first pass (0.3.21) and the
+finished comparison (0.3.22) are under `playpen/workshop/`. No layout has
+been chosen. No production version or stage is assigned.
 
 ## Start here
 
@@ -59,31 +60,53 @@ Judge each feature separately. A mixture is a valid outcome.
 
 ## Handoff to the finishing agent
 
-**Next task** — finish the comparison in the playpen. Start with
-`viewer.c` functions sidebar, listing, preview, draw, key and input.
-Keep the comparison stable and change one behavior at a time.
+**Comparison complete — waiting for Fred's choice.** Run
+`tam-workshop files` (or `make -C playpen/workshop run`) to compare
+`Today`, `Places`, `Focus`, and `Columns`. Keep all four designs
+available until Fred records a choice.
 
-1. Match the baseline to the real viewer. Today currently models the layout
-   with a simplified Name and Type list. Compare with src/window.c,
-   src/screen.c and src/ui.c for sortable fields, pointer locks, folder
-   entry and double click. In particular a second click currently opens a
-   held row regardless of timing. Check the keyboard and pointer agree.
-2. Finish the sample cases. Add an inaccessible folder, a valid link,
-   duplicate recent names from distinct parents and a long directory that
-   requires scrolling. Replace the photo caption with a sample image and
-   try a first page for the PDF. Keep all data synthetic. Check sidebar
-   scrolling, narrow drawer dismissal and whether locks survive a resize.
-3. Extend the check function for those cases, rerun the trial matrix below,
-   and update this plan with what remains. Keep the other three designs
-   available for comparison. Stop at Fred's choice.
+Completed in 0.3.22:
 
-**Verified in the first pass** — catalog and showcase validation, offscreen
-rendering of four designs at five sizes with pointer and key assertions,
-and switching designs in a private headless Workshop. Each switch opened
-one focused 1040 × 620 viewer. The terminal view is a graphical grid capped
-at 80 × 24. It cannot establish real console behavior. A person still needs
-to judge the designs on the desktop. The launcher uses the showcase dock
-hook and a short startup delay. Check focus after a cold start.
+1. **Baseline matched to the real viewer.** Added sortable `Name`, `Size`,
+   `Created`, and `Updated` columns with clickable sort headers (`S`/`R`
+   keys too) and real non-file labels (`<dir>`, `<link>`, `<broken>`,
+   `<pipe>`, `<sock>`, `<dev>`). Fixed pointer clicks to match
+   `src/ui.c` and `src/window.c`: single-click enters folders and follows
+   valid links, single-click on a file toggles preview lock (and moving
+   across rows preserves the held preview), a slow second click unlocks
+   without opening, and only a timed double-click (≤ 400 ms) opens a file.
+   Unlocking resets double-click state. Fixed keyboard parity so `..` is
+   reachable in the sidebar, `Enter` dispatches the same action as click,
+   `PgUp`/`PgDn`/`Home`/`End` work in expanded preview, empty folders
+   guard `L`, wheel scrolls the hovered region, sidebar hits clip outside
+   `[first, H)`, and narrow drawer dismisses on click outside or `Esc`.
+2. **Sample cases completed.** Added an inaccessible folder (`~/Private`,
+   `Permission denied`), valid symlinks (`shared@` -> `~/Documents/Maps`,
+   `Latest guide.pdf@` -> `Field guide.pdf`), duplicate `Recent` names
+   with distinct parent paths (`README` in `tam-file` vs `tam-pane`,
+   `Notes.md` in `Documents` vs `Work`), a socket (`demo.sock`), a long
+   scrollable `~/Documents` directory (overflowing both listing and
+   sidebar when inside a subfolder), synthetic vector previews for
+   `Tidepool.jpg` and page 1 of `Field guide.pdf` (with 80×24 text
+   fallbacks), real per-entry metadata instead of hardcoded text, and
+   `Compost` origin/timestamp metadata.
+3. **Extended verification.** `viewer check` tests all 4 designs × 5
+   sizes (`1280×760`, `720×550`, `600×960`, `800×660` at 80×24, and
+   `390×660`), plus timed single/double-click, lock persistence on move,
+   `Back` row restoration, column sorting, valid and broken symlinks,
+   permission-denied and empty folders, duplicate `Recent` rows, listing
+   and sidebar scrolling, keyboard reachability of `..`, expanded preview
+   scrolling, resize/`T` state survival, and narrow drawer click-outside
+   dismissal.
+
+**Verified** — `make -C playpen/workshop check` (zero warnings under
+`-std=c17 -Wall -Wextra -Werror`, `tam-workshop check`, all four
+`tam-workshop-showcase check` directories, and extended `./viewer check`),
+offscreen PNG captures across designs, sizes, and key sample states, and
+Workshop registration (`tam-workshop list` shows `files/{today,places,focus,columns}`).
+The graphical view at `T` (80×24) cannot prove real console behavior, and
+a person still needs to judge the four designs interactively on the
+desktop (including focus on cold start inside the showcase).
 
 ## Trial and acceptance
 

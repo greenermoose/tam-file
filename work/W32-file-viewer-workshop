@@ -1,0 +1,44 @@
+W32 FILE VIEWER WORKSHOP COMPARISON
+
+Date: 2026-12-30
+AI harness: Antigravity CLI
+AI model: Gemini Helium (High)
+Commits: this one
+
+DONE
+
+  Finished the P07 comparison under playpen/workshop without touching
+  production code under src/ or tests/.
+
+  - Matched Today and shared click/lock semantics to src/ui.c,
+    src/window.c, src/screen.c, src/words.c, and src/preview.c:
+    sortable Name/Size/Created/Updated columns with clickable headers and
+    S/R keys, non-file labels (<dir>, <link>, <broken>, <pipe>, <sock>,
+    <dev>), single-click folder entry and link following, timed 400 ms
+    double-click for opening files, unlock-without-open on slow second
+    click, lock persistence while moving across rows, and per-entry
+    metadata instead of hardcoded text.
+  - Fixed keyboard and pointer parity: sidebar .. is reachable by keys,
+    Enter dispatches the same action as click, PgUp/PgDn/Home/End work
+    in expanded preview, empty folders guard L, wheel scrolls the hovered
+    region, sidebar hits clip outside [first, H), and narrow drawer
+    dismisses on click outside or Esc.
+  - Added missing synthetic samples in samples.h: inaccessible folder
+    (Private: Permission denied), valid symlinks (shared@, Latest
+    guide.pdf@), duplicate Recent names from distinct parents (README and
+    Notes.md), demo.sock, long scrollable Documents directory (listing
+    and sidebar overflow), Compost origin/timestamp details, and vector
+    previews for Tidepool.jpg and Field guide.pdf page 1 (with 80x24 text
+    fallbacks).
+  - Extended viewer check across all 4 designs x 5 sizes plus focused
+    behavioral assertions and offscreen visual inspection.
+
+LIMITS
+
+  The 80x24 view is a graphical grid, not a live console. Real desktop
+  judgment and cold-start focus inside the showcase belong to Fred.
+
+HANDOFF
+
+  Waiting for Fred to run tam-workshop files and record a design choice
+  (or mix) in plans/P07-file-viewer.md.
