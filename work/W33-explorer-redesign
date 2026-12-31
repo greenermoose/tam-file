@@ -1,0 +1,59 @@
+W33 COLLAPSIBLE EXPLORER REDESIGN (0.4.0)
+
+Date: 2026-12-30
+AI harness: agy 1.6.6
+AI model: gemini-helium-high
+Commits: this one
+
+DONE
+
+  Redesigned tam-file's UI/UX into a VS Code-style collapsible file explorer
+  across both the window (src/window.c) and terminal (src/screen.c) faces
+  via the shared core (src/ui.c), keeping pure C17 + libtam + tam-atom
+  linkage (libc and libm only).
+
+  - Added src/tree.[ch]: lazy, incrementally loaded collapsible filesystem
+    tree rooted at /. Startup reveals and selects the startup directory (or
+    cwd). Directories sort before files; expansion survives refreshes.
+  - Added src/find.[ch]: incremental iterative recursive file and folder
+    finder rooted at the selected item's folder, supporting literal
+    case-insensitive matching and POSIX extended regex (<regex.h>),
+    relative-path matching when the query contains /, 500-result cap,
+    symlink-loop safety, and kernel pseudo-filesystem skipping.
+  - Reworked src/ui.[ch] around single left-column selection (preview lock
+    removed): collapsible Matches, Explorer, and History sections; hover and
+    Up/Down move focus and update center + right immediately; click or Enter
+    selects and records to session History; center hover focuses a row while
+    single-click selects across all three columns and double-click/Enter
+    opens files via tam-open.
+  - Added exact Tab / Shift+Tab focus ring: Find -> Regex -> Matches ->
+    Explorer -> History -> Center -> enabled Actions -> Find (and reverse).
+  - Added Explorer Right/Left arrow rules (expand, descend, or next folder
+    if empty and expanded; collapse or previous folder if collapsed).
+  - Added Raw / Rendered preview toggle for Markdown, HTML, and Mermaid
+    using libtam-render.a.
+  - Added New Folder and New File actions (with duplicate and invalid-name
+    rejection) plus Copy Path, Expand/Collapse, and existing file ops.
+  - Rebuilt src/window.[ch] (persistent top Find bar with .* regex toggle,
+    pixel-accurate Explorer chevron hit-testing, scrollable Actions panel,
+    separate Created/Updated labels) and src/screen.[ch] with full parity.
+  - Guarded window state setters (set_visible, set_disabled, changed-only
+    on_layout) to eliminate idle relayout wakeups.
+  - Added tests/test_tree.c and tests/test_find.c; updated test_ui.c,
+    test_window.c, test_pty.c, Makefile, VERSION, README, keybindings.md,
+    and WHATNOW.
+
+FAILED
+
+  - First headless run reported idle wakeups from unconditional widget
+    layout updates in window.c; fixed by guarding state changes.
+  - First screenshot showed Created/Updated joined with escaped ^J from
+    tam_render_label; split into separate Details labels.
+  - Parallel make test exposed a stale cached tree index in test_ui.c
+    when sibling /tmp directories changed; re-resolved index after
+    refreshes.
+
+HANDOFF
+
+  - Try 0.4.0 locally (make install PREFIX=~/.local) in both window and
+    terminal modes and iterate on the explorer UX as needed.

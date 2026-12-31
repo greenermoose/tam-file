@@ -14,10 +14,15 @@ static const tam_tui_action_t builtin[] = {
 	{ "quit", "Quit", { "q", "Ctrl+Q" }, TAM_TUI_HINT },
 	{ "execute", "Commands", { "Ctrl+E" }, TAM_TUI_HINT },
 	{ "open", "Open", { "Enter", "Ctrl+O" }, TAM_TUI_MENU },
+	{ "expand-folder", "Expand folder", { NULL }, TAM_TUI_MENU },
+	{ "collapse-folder", "Collapse folder", { NULL }, TAM_TUI_MENU },
+	{ "new-folder", "New Folder", { "Ctrl+N" }, TAM_TUI_MENU },
+	{ "new-file", "New File", { NULL }, TAM_TUI_MENU },
 	{ "parent", "Go to the parent folder", { NULL }, TAM_TUI_MENU },
 	{ "copy", "Copy", { "Ctrl+C" }, TAM_TUI_MENU },
 	{ "cut", "Cut, to move", { "Ctrl+X" }, TAM_TUI_MENU },
 	{ "paste", "Paste", { "Ctrl+V" }, TAM_TUI_MENU },
+	{ "copy-path", "Copy path", { NULL }, TAM_TUI_MENU },
 	{ "rename", "Rename", { "F2" }, TAM_TUI_MENU },
 	{ "delete", "Move to Compost", { "Delete" }, TAM_TUI_MENU },
 	{ "undo", "Restore from Compost", { "Ctrl+Z" }, TAM_TUI_MENU },
@@ -29,16 +34,16 @@ static const tam_tui_action_t builtin[] = {
 	{ "page-down", "Move down a screen", { "PageDown", "Space" }, 0 },
 	{ "first", "Go to the first entry", { "Home" }, 0 },
 	{ "last", "Go to the last entry", { "End" }, 0 },
-	{ "left", "Column on the left, then up", { "Left" }, 0 },
-	{ "right", "Open folder, or column right", { "Right" }, 0 },
-	{ "next-pane", "Next column", { "Tab" }, 0 },
-	{ "previous-pane", "Previous column", { "Shift+Tab", "Alt+i" }, 0 },
-	{ "find", "Find, narrowing the list", { "Ctrl+F", "/" }, TAM_TUI_MENU },
-	{ "find-next", "Find next", { "n" }, 0 },
-	{ "find-previous", "Find previous", { "N" }, 0 },
+	{ "left", "Collapse folder or previous", { "Left" }, 0 },
+	{ "right", "Expand, descend, or next", { "Right" }, 0 },
+	{ "next-pane", "Next focus stop", { "Tab" }, 0 },
+	{ "previous-pane", "Previous focus stop", { "Shift+Tab", "Alt+i" }, 0 },
+	{ "find", "Find files and folders", { "Ctrl+F", "/" }, TAM_TUI_MENU },
+	{ "toggle-regex", "Toggle regex search", { "Alt+r" }, TAM_TUI_MENU },
+	{ "toggle-render", "Toggle raw or rendered", { "Alt+v" }, TAM_TUI_MENU },
 	{ "path", "Enter a path", { "Alt+p" }, 0 },
 	{ "home", "Go to the home folder", { "~" }, 0 },
-	{ "back", "Go to the previous folder", { "-" }, 0 },
+	{ "back", "Go to the previous item", { "-" }, 0 },
 	{ "sort", "Change the sort order", { NULL }, TAM_TUI_MENU },
 	{ "sort-name", "Sort by name", { "a" }, 0 },
 	{ "sort-size", "Sort by size", { "s" }, 0 },
@@ -48,7 +53,7 @@ static const tam_tui_action_t builtin[] = {
 	{ "update", "Refresh the view", { "Ctrl+U" }, 0 },
 	{ "clear-screen", "Redraw the screen", { "Ctrl+L" }, 0 },
 	{ "reload-keys", "Reload keys", { NULL }, 0 },
-	{ "cancel", "Close, cancel or unlock", { "Escape" }, 0 },
+	{ "cancel", "Close, cancel or clear find", { "Escape" }, 0 },
 };
 
 /* The action each keymap.ini name stands for, in enum tf_action order. */
@@ -57,8 +62,6 @@ static const char *const configured[TF_ACT_COUNT] = {
 	"quit"
 };
 
-/* The key names keymap.ini asked for. The library keeps pointers to the
- * table's strings, so these live as long as the program. */
 static char names[TF_ACT_COUNT][64];
 
 static bool same_key(const char *name, const tam_key_event_t *key)
@@ -77,8 +80,6 @@ static void drop_key(tam_tui_action_t *action, const tam_key_event_t *key)
 		action->keys[n++] = NULL;
 }
 
-/* A configured key replaces the action's first key and is taken from
- * every other action. "open", "guidance", "find" and "quit" keep a second. */
 static void apply_config(tam_tui_action_t *table, const struct tf_config *cfg)
 {
 	static const char *const second[TF_ACT_COUNT] = {
@@ -98,7 +99,6 @@ static void apply_config(tam_tui_action_t *table, const struct tf_config *cfg)
 			memset(entry->keys, 0, sizeof entry->keys);
 			entry->keys[0] = names[a];
 			if (second[a] && !same_key(second[a], key)) {
-				/* Unless keymap.ini gave it to another action. */
 				bool taken = false;
 				for (int o = 0; o < TF_ACT_COUNT; o++)
 					if (o != a && cfg->bindings[o].set &&
@@ -126,7 +126,6 @@ tam_tui_actions_t *tf_actions_new(const struct tf_config *cfg, bool user,
 		return NULL;
 	}
 	if (tam_tui_actions_load(a, user, NULL, err, errlen) < 0) {
-		/* The built-in keys stand when only a user file is wrong. */
 		char quit[64];
 		if (!tam_tui_actions_key(a, TF_VIEW, "quit", quit, sizeof quit)) {
 			tam_tui_actions_free(a);
@@ -139,7 +138,6 @@ tam_tui_actions_t *tf_actions_new(const struct tf_config *cfg, bool user,
 static int write_line(void *ctx, const char *line, size_t len)
 {
 	FILE *out = ctx;
-	/* The context is shown as "Browser", as tam-file 0.2.5 printed it. */
 	if (len == 0 || fputc(line[0] == 'b' ? 'B' : line[0], out) == EOF ||
 	    fwrite(line + 1, 1, len - 1, out) != len - 1)
 		return -1;

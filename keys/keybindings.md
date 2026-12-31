@@ -5,34 +5,44 @@ The default map uses one chord per action; there is no built-in vi mode.
 Yazi's Vim-style chords may be supplied as a user keymap later, without
 changing the built-in meanings.
 
-## The browser (0.3.9)
+## The explorer (0.4.0)
 
 `libtam-tui` turns one table in `src/binds.c` into the keys, the hints,
 the menus, the help and `--binds`.
 
 | Key | Action |
 | --- | --- |
-| `Up` `Down`, `k` `j` | move one row |
+| `Tab`, `Shift+Tab` (or `Alt+i`) | cycle focus: Find → Regex → Matches → Explorer → History → Center → Actions → Find (and reverse) |
+| `Up` `Down`, `k` `j` | move focus within the active section or scroll file preview |
 | `PageUp` `PageDown`, `b` `Space` | move one screen |
 | `Home`, `End` | first and last row |
-| `Enter`, `Ctrl+O` | on the left, go up from `..` or move on to the center; in the center, open: move into a folder, or show a file in its program |
-| `Left` `Right`, `Tab`, `Shift+Tab` or `Alt+I` | change column |
-| `~`, `-` | home folder, previous folder |
-| `Alt+P` | type a path |
-| `Ctrl+F`, `/` | find: the list narrows as you type |
-| `n` `N` | next and previous match |
-| `Ctrl+C`, `Ctrl+X` | copy, or cut to move, the chosen entry |
-| `Ctrl+V` | paste into the folder on show; asks before replacing a file |
-| Paste in a right click's menu | paste into the folder clicked; on a file, into the folder on show |
+| `Right` | in Explorer on a folder: expand if collapsed, descend if expanded, or jump to next folder if expanded and empty |
+| `Left` | in Explorer on a folder: collapse if expanded, or jump to previous folder if collapsed |
+| `Enter`, `Ctrl+O` | in left column: select item and add to History; in center on folder: select across all three columns; on file: open via `tam-open` |
+| `Ctrl+F`, `/` | focus the persistent top Find files and folders bar |
+| `Alt+r` | toggle regular expression searching in Find |
+| `Alt+v` | toggle Raw / Rendered preview for Markdown, HTML, and Mermaid |
+| `Ctrl+N` | New Folder (in selected folder, or parent of selected file) |
+| `New File` action/menu | create a new empty file |
+| `~`, `-` | home folder, previous History item |
+| `Alt+p` | enter a path |
+| `Ctrl+C`, `Ctrl+X`, `Ctrl+V` | copy, cut, paste |
 | `F2` | rename; on the Linux console use Rename in the menu |
 | `Delete` | move the chosen entry to Compost (FreeDesktop Trash) without asking |
 | `Ctrl+Z` | restore from Compost (chosen entry in Compost, or last moved entry) |
-| `a`, `s`, `c`, `u` | sort by Name, Size, Created, or Updated (three-way toggle: ascending → descending → Name ascending) |
-| `Ctrl+U`, `Ctrl+L` | refresh the folder, redraw the screen |
+| `a`, `s`, `c`, `u` | sort center folder by Name, Size, Created, or Updated |
+| `Ctrl+U`, `Ctrl+L` | refresh the view, redraw the screen |
 | `g`, `Ctrl+G` | help; in a prompt or menu, where `g` is text, `Ctrl+G` |
 | `Ctrl+E` | commands |
-| `Escape` | close a box, prompt or error; else ask to stop a copy; else unlock. Never quits |
+| `Escape` | close a prompt/dialog, stop a job, or clear Find |
 | `q`, `Ctrl+Q` | quit |
+
+Mouse-over moves focus (and in the left column updates the center and right
+columns immediately). Click selects (and in the left column adds the item to
+History). Clicking the toggle chevron to the left of any Explorer folder expands
+or collapses that folder. In the center column, hover highlights a row;
+single-click selects it across all three columns; double-click on a file opens
+it via `tam-open`. Preview locking from 0.3.x has been removed.
 
 On the left the arrows bring up each folder's contents as they move. The
 left arrow goes up a level, and does nothing at `/`. The first row there is

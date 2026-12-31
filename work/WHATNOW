@@ -3,10 +3,18 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W32
+Updated: 2026-12-30, with W33
 
 
 STATE
+
+  0.4.0 on dev (W33). Redesigned tam-file UI/UX to a VS Code-style collapsible
+  explorer in both window and terminal faces: persistent top Find bar with
+  regex toggle, left Matches / Explorer (rooted at "/") / History sections,
+  center sortable folder table or raw/rendered file viewer, right Details and
+  context-sensitive Actions panel (including New Folder and New File), hover
+  focus tracking, exact Tab / Shift+Tab ring, Explorer arrow expand/collapse,
+  and History recording on click/Enter. Preview locking is dropped.
 
   0.3.22 on dev (W32). File viewer Workshop comparison completed under
   playpen/workshop (baseline parity, sortable columns, timed double-click,

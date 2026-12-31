@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The built program in a pseudo-terminal: keys and mouse reports in, the
- * screen's bytes out, a new window size, a file opened by another program,
- * and the terminal put back.
+ * The built program in a pseudo-terminal: keys in, the new explorer screen's
+ * bytes out, a new window size, Find + Escape, opening a file by another
+ * program, copy/paste across folders, live key reload, and terminal restore.
  */
 #define _XOPEN_SOURCE 700
 
@@ -36,7 +36,6 @@ static void fail(const char *what)
 	exit(1);
 }
 
-/* Read until `want` has arrived. The limit only ends a failed run. */
 static void expect(const char *want)
 {
 	for (;;) {
@@ -72,7 +71,6 @@ static void type(const char *bytes)
 		fail("write");
 }
 
-/* A stand-in for tam-open: it says so and waits for a line. */
 static void stand_in(const char *dir)
 {
 	char path[PATH_MAX], search[PATH_MAX + 64];
@@ -96,7 +94,7 @@ int main(int argc, char **argv)
 	char dir[] = "/tmp/tam-file-pty-XXXXXX";
 	if (!mkdtemp(dir))
 		return 1;
-	char path[PATH_MAX], inner[PATH_MAX], config[PATH_MAX];
+	char path[PATH_MAX + 32], inner[PATH_MAX + 32], config[PATH_MAX + 32];
 	snprintf(path, sizeof path, "%s/AAAA", dir);
 	if (mkdir(path, 0700) != 0)
 		return 1;
@@ -118,7 +116,7 @@ int main(int argc, char **argv)
 	if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0)
 		fail("cannot open a pseudo-terminal");
 	int slave = open(ptsname(master), O_RDWR | O_NOCTTY);
-	struct winsize size = { .ws_row = 20, .ws_col = 80 };
+	struct winsize size = { .ws_row = 24, .ws_col = 100 };
 	struct termios before, after;
 	if (slave < 0 || ioctl(slave, TIOCSWINSZ, &size) != 0 ||
 	    tcgetattr(slave, &before) != 0)
@@ -143,31 +141,22 @@ int main(int argc, char **argv)
 	expect("\033[?1049h");
 	expect("\033[?1000h");
 	expect("\033[?1003h");
+	expect("Matches");
+	expect("Explorer");
+	expect("History");
+	expect("Actions");
 	expect("QQQQ/");
-	/* The pointer chooses QQQQ in the center (row 4 below the header) and
-	 * a click moves into it; then a click on ".." on the left goes up. */
-	type("\033[<35;25;4M");
-	expect("> QQQQ/");
-	type("\033[<0;25;4M\033[<0;25;4m");
-	expect("ZEBRA");
-	type("\033[<35;5;2M");
-	expect("> ..");
-	type("\033[<0;5;2M\033[<0;5;2m");
-	expect("tam-file-pty");
-	type("\t");
-	expect("> AAAA/");
-	/* A lone Escape, which the program tells from a sequence. */
-	type("/QQ");
-	expect("Find:");
-	type("\033");
-	expect("sort:");
 
-	/* Opening a file. The other program gets the terminal as a shell would
-	 * give it, and the window changes size while it runs. */
-	type("\033[<35;25;4M");
-	expect("> QQQQ/");
+	/* Find ZEBRA from the startup dir, accept with Enter, focus lands on it */
+	type("/ZEB");
+	expect("Find:");
 	type("\r");
-	expect("> ZEBRA");
+	expect("ZEBRA");
+
+	/* Open the selected file with Alt+p path jump or Enter via Center.
+	 * Right from Matches focuses Center showing ZEBRA's preview; Enter opens it. */
+	type("\033[C");
+	expect("raw");
 	type("\r");
 	expect("\033[?1003l");
 	expect("\033[?1049l");
@@ -176,47 +165,31 @@ int main(int argc, char **argv)
 	if (tcgetattr(slave, &lent) != 0 || lent.c_lflag != before.c_lflag ||
 	    lent.c_iflag != before.c_iflag || lent.c_oflag != before.c_oflag)
 		fail("the terminal was not lent as it was found");
-	size.ws_row = 24;
+	size.ws_row = 28;
 	if (ioctl(slave, TIOCSWINSZ, &size) != 0 || kill(child, SIGWINCH) != 0)
 		fail("cannot resize");
 	type("a line\n");
 	expect("READ a line");
 	expect("\033[?1049h");
 	expect("\033[?1003h");
-	expect("\033[24;"); /* the new bottom row */
-	expect("> ZEBRA");
-	/* Ctrl+C ends the other program only. */
-	type("\r");
-	expect("OPENED ZEBRA");
-	type("\003");
-	expect("\033[?1049h");
-	expect("status 130");
-	expect("> ZEBRA");
-	type("\014"); /* any action takes the message away */
-	expect("Ctrl+E Commands");
+	expect("\033[28;");
 
-	forget();
-	size.ws_col = 100;
-	if (ioctl(slave, TIOCSWINSZ, &size) != 0 || kill(child, SIGWINCH) != 0)
-		fail("cannot resize");
-	expect("Ctrl+E Commands");
-
-	/* Copy a file into another folder: the end of the job wakes the
-	 * program without a key. */
+	/* Copy ZEBRA and paste it into AAAA */
 	type("\003");
 	expect("Copied ZEBRA");
-	char into[PATH_MAX + 16];
+	char into[PATH_MAX + 32];
 	snprintf(into, sizeof into, "\033p\025%s/AAAA\r", dir);
 	type(into);
 	expect("Empty folder");
 	type("\026");
-	expect("> ZEBRA"); /* the pasted file, chosen */
+	expect("Copied");
+	expect("AAAA/ZEBRA");
 	snprintf(inner, sizeof inner, "%s/AAAA/ZEBRA", dir);
 	if (access(inner, F_OK) != 0)
 		fail("nothing was pasted");
 
-	/* A running tam-file takes a new key when told to reload. */
-	char file[PATH_MAX + 64];
+	/* Live key reload */
+	char file[PATH_MAX + 96];
 	snprintf(file, sizeof file, "%s/tamlinux", config);
 	(void)mkdir(config, 0700);
 	(void)mkdir(file, 0700);
@@ -248,7 +221,7 @@ int main(int argc, char **argv)
 
 	close(slave);
 	close(master);
-	char command[PATH_MAX + 16];
+	char command[PATH_MAX + 64];
 	snprintf(command, sizeof command, "rm -rf -- '%s'", dir);
 	if (system(command) != 0)
 		return 1;

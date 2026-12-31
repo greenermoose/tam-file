@@ -127,7 +127,7 @@ static void handle(struct tf_screen *screen, tam_tui_actions_t *actions,
 	    strcmp(ev->action, "reload-keys") == 0)
 		reload_keys(ui, actions);
 	else
-		tf_ui_event(ui, ev);
+		tf_screen_event(screen, ev);
 	if (ui->running)
 		(void)tf_screen_draw(screen);
 }
@@ -355,6 +355,7 @@ int main(int argc, char **argv)
 	if (keys_fd >= 0)
 		close(keys_fd);
 
+	tf_screen_close(&screen);
 	tf_ui_close(&ui);
 	tam_tui_close(tui);
 	tam_tui_actions_free(actions);

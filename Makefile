@@ -72,11 +72,11 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_POSIX_C_SOURCE=200809L -D_XOPEN_SOURCE=700 -DTAM_FILE_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) $(ATOM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/config.c src/ui.c src/words.c src/screen.c src/window.c src/browser.c src/preview.c src/binds.c \
+CORE_SRCS = src/config.c src/ui.c src/words.c src/screen.c src/window.c src/browser.c src/tree.c src/find.c src/preview.c src/binds.c \
 	src/opener.c src/ops.c src/trash.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_config test_browser test_preview test_ui test_binds test_ops \
+TEST_NAMES = test_config test_browser test_tree test_find test_preview test_ui test_binds test_ops \
 	test_trash test_window
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 PTY_TEST = $(B)/tests/test_pty

@@ -11,9 +11,11 @@ three-pane Miller-column UX and async task model while following the
 shared Tamlinux key map -- before diverging to add Tamlinux-native
 features and omit unnecessary complexity.
 
-Status: 0.3.21 on branch dev browses, finds, sorts and opens files, and
-copies, moves, renames, composts and restores them one at a time. See
-ROADMAP.md.
+Status: 0.4.0 on branch dev uses a VS Code-style collapsible explorer
+layout in both window and terminal faces (Find with regex toggle; left
+Matches, Explorer rooted at /, and History; center sortable folder table
+or raw/rendered file viewer; right Details and Actions including New Folder
+and New File). See ROADMAP.md and work/W33-explorer-redesign.
 
 Follows the tam-idol 1.8.1 standard.
 (https://github.com/greenermoose/tam-idol)

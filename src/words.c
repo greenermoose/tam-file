@@ -23,6 +23,26 @@ const char *tf_words_arrow(const struct tf_ui *ui, bool desc)
 	return desc ? "v" : "^";
 }
 
+const char *tf_words_toggle(const struct tf_ui *ui, bool expanded)
+{
+	if (tf_words_unicode(ui))
+		return expanded ? "\xe2\x96\xbe" : "\xe2\x96\xb8";
+	return expanded ? "v" : ">";
+}
+
+const char *tf_words_kind(enum tf_entry_kind kind, bool broken)
+{
+	switch (kind) {
+	case TF_ENTRY_DIRECTORY: return "Folder";
+	case TF_ENTRY_FILE:      return "File";
+	case TF_ENTRY_SYMLINK:   return broken ? "Broken link" : "Link";
+	case TF_ENTRY_FIFO:      return "Pipe";
+	case TF_ENTRY_SOCKET:    return "Socket";
+	case TF_ENTRY_DEVICE:    return "Device";
+	default:                 return "Other";
+	}
+}
+
 void tf_words_size(const struct tf_browser_entry *entry, char *out, size_t cap)
 {
 	static const char *const units[] = { "KiB", "MiB", "GiB", "TiB" };
@@ -74,34 +94,42 @@ void tf_words_date(const struct tf_ui *ui, time_t when, bool valid,
 		snprintf(out, cap, "%s", none);
 }
 
+void tf_words_find(const struct tf_ui *ui, char *out, size_t cap)
+{
+	if (!*ui->find_query) {
+		snprintf(out, cap, "in %s", tf_base_name(ui->selected_dir));
+		return;
+	}
+	if (*ui->find.error) {
+		snprintf(out, cap, "%s", ui->find.error);
+		return;
+	}
+	if (ui->find.loading) {
+		snprintf(out, cap, "%zu found (searching...)", ui->find.count);
+		return;
+	}
+	if (ui->find.truncated) {
+		snprintf(out, cap, "%zu+ matches (capped)", ui->find.count);
+		return;
+	}
+	snprintf(out, cap, "%zu %s", ui->find.count,
+	         ui->find.count == 1 ? "match" : "matches");
+}
+
 void tf_words_state(const struct tf_ui *ui, char *out, size_t cap)
 {
-	size_t len = 0;
-	int n;
-	if (ui->active == TF_RIGHT) {
-		size_t count = tf_preview_count(&ui->preview);
-		n = snprintf(out, cap, "line %zu of %zu",
-		             count ? ui->view.top + 1 : 0, count);
-	} else {
-		const struct tf_browser *browser = &ui->browsers[ui->active];
-		/* The row for the folder itself is not one of the entries. */
-		size_t up = tf_browser_up_rows(browser);
-		size_t count = browser->visible_count - up;
-		n = snprintf(out, cap, "%zu/%zu   sort: %s %s",
-		             count ? ui->lists[ui->active].current + 1 - up : 0,
-		             count, tf_browser_sort_name(browser->sort_mode),
-		             tf_words_arrow(ui, browser->sort_desc));
-		if (n > 0 && *browser->filter && (size_t)n < cap) {
-			len = (size_t)n;
-			n = snprintf(out + len, cap - len, "   find: %s",
-			             browser->filter);
-		}
-	}
-	if (n < 0 || (len += (size_t)n) >= cap)
+	if (tf_ui_selected_is_dir(ui)) {
+		const struct tf_browser *b = &ui->center;
+		snprintf(out, cap, "%zu/%zu   sort: %s %s",
+		         b->visible_count ? ui->center_list.current + 1 : 0,
+		         b->visible_count, tf_browser_sort_name(b->sort_mode),
+		         tf_words_arrow(ui, b->sort_desc));
 		return;
-	const char *lock = ui->locked[TF_CENTER] ? "   file locked" :
-	                   ui->locked[TF_LEFT] ? "   folder locked" : "";
-	snprintf(out + len, cap - len, "%s", lock);
+	}
+	size_t count = tf_preview_count(&ui->preview);
+	snprintf(out, cap, "%s   line %zu of %zu",
+	         ui->render_mode ? "rendered" : "raw",
+	         count ? ui->view.top + 1 : 0, count);
 }
 
 void tf_words_job(const struct tf_ui *ui, char *out, size_t cap)
@@ -122,8 +150,10 @@ bool tf_words_compost(const struct tf_ui *ui, char *from, size_t from_cap,
 {
 	char root[PATH_MAX];
 	struct tf_trash_info info;
-	if (!tf_trash_is_files_dir(ui->folder) || !tf_trash_dir(root, NULL, 0) ||
-	    !tf_trash_read_info(root, ui->preview.name, &info, NULL, 0))
+	if (!tf_trash_is_files_dir(ui->selected_dir) ||
+	    !tf_trash_dir(root, NULL, 0) ||
+	    !tf_trash_read_info(root, tf_base_name(ui->selected_path), &info,
+	                        NULL, 0))
 		return false;
 	snprintf(from, from_cap, "From: %s", info.path);
 	when[0] = '\0';

@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * The file manager without a screen: what its three columns hold, and what
- * each action does. A face shows them and passes on what the user does, as
- * libtam-tui's events: screen.c in a terminal and window.c in a window.
+ * The file manager without a screen: VS Code-style collapsible explorer core.
  *
- *   left    folders. The first row stands for the folder that holds the
- *           others: ".." opens it, and at the top it is "/" itself.
- *   center  what is in the folder chosen on the left.
- *   right   the details and text of the entry chosen in the center.
+ * Layout model shared by screen.c (terminal) and window.c (window):
+ *   top     persistent Find files and folders input with regex toggle
+ *   left    Matches, Explorer (rooted at "/"), and History
+ *   center  sortable folder table OR file viewer (raw / rendered)
+ *   right   Details metadata and context-sensitive Actions panel
  *
- * Choosing follows the pointer and the arrow keys. A click locks a column:
- * the choice still moves, but what it shows stays until a click elsewhere.
+ * Exactly one item is always selected from the left column. Mouse-over and
+ * Up/Down move focus and update center + right immediately; Enter or click
+ * selects and adds the item to History.
  */
 #ifndef TAM_FILE_UI_H
 #define TAM_FILE_UI_H
@@ -18,17 +18,24 @@
 #include "binds.h"
 #include "browser.h"
 #include "config.h"
+#include "find.h"
 #include "ops.h"
 #include "preview.h"
+#include "tree.h"
 
 #include <limits.h>
+#include <tam_render.h>
 #include <tam_tui.h>
+
+#define TF_HISTORY_MAX 64
+#define TF_ACTIONS_MAX 16
 
 enum tf_prompt {
 	TF_PROMPT_NONE = 0,
-	TF_PROMPT_FIND,
 	TF_PROMPT_PATH,
-	TF_PROMPT_RENAME
+	TF_PROMPT_RENAME,
+	TF_PROMPT_NEW_FOLDER,
+	TF_PROMPT_NEW_FILE
 };
 
 /* The question waiting for yes or no. */
@@ -39,10 +46,34 @@ enum tf_ask {
 	TF_ASK_QUIT     /* stop the job and quit */
 };
 
-enum tf_column {
-	TF_LEFT = 0,
-	TF_CENTER,
-	TF_RIGHT
+enum tf_focus {
+	TF_FOCUS_FIND = 0,
+	TF_FOCUS_REGEX,
+	TF_FOCUS_MATCHES,
+	TF_FOCUS_EXPLORER,
+	TF_FOCUS_HISTORY,
+	TF_FOCUS_CENTER,
+	TF_FOCUS_ACTION
+};
+
+enum tf_left_section {
+	TF_SEC_MATCHES = 0,
+	TF_SEC_EXPLORER,
+	TF_SEC_HISTORY,
+	TF_SEC_COUNT
+};
+
+struct tf_history_item {
+	char path[PATH_MAX];
+	enum tf_entry_kind kind;
+	bool broken_link;
+};
+
+struct tf_ui_action_item {
+	const char *id;
+	const char *label;
+	bool enabled;
+	bool danger;
 };
 
 struct tf_ui;
@@ -65,6 +96,8 @@ struct tf_face {
 	/* Show a file in the program for it. True when that worked. `why` gets
 	 * what there is to say, and stays "" for nothing. */
 	bool (*open)(void *data, const char *path, char *why, size_t cap);
+	/* Copy text to clipboard. Optional (may be NULL). */
+	bool (*copy_text)(void *data, const char *text);
 	void *data;
 };
 
@@ -72,67 +105,120 @@ struct tf_ui {
 	const struct tf_config *cfg;
 	struct tf_face face;
 	char message[PATH_MAX + 64];
-	bool error;          /* the message is an error */
-	int active;          /* the column that keys go to */
-	bool open[3];        /* the face closes columns when it is narrow */
+	bool error;
 	bool running;
-	char folder[PATH_MAX]; /* the folder shown in the center */
-	struct tf_browser browsers[2]; /* left and center */
-	tam_tui_list_t lists[2];
+
+	enum tf_focus focus;
+	bool open[3]; /* face hides right, then left when very narrow */
+
+	/* Left column sections */
+	bool sec_open[TF_SEC_COUNT];
+	tam_tui_list_t sec_lists[TF_SEC_COUNT];
+	enum tf_left_section selected_section;
+
+	/* Explorer tree rooted at "/" */
+	struct tf_tree tree;
+
+	/* Find files & folders state */
+	struct tf_find find;
+	char find_query[256];
+	char find_root[PATH_MAX]; /* latched from selected_dir when search starts */
+	bool find_regex;
+
+	/* History (session-only, most recent first) */
+	struct tf_history_item history[TF_HISTORY_MAX];
+	size_t history_count;
+
+	/* Single selected item from left column (always valid) */
+	char selected_path[PATH_MAX];
+	char selected_dir[PATH_MAX]; /* selected_path if dir, else parent */
+	enum tf_entry_kind selected_kind;
+	bool selected_broken;
+
+	/* Center column: folder table OR file preview */
+	struct tf_browser center;
+	tam_tui_list_t center_list;
+	bool center_seeking;
+	char center_seek[NAME_MAX + 1];
+
 	struct tf_preview preview;
 	tam_tui_view_t view;
-	bool locked[2];      /* what the column's choice shows stays */
-	bool seeking[2];     /* choose a row when the list has loaded */
-	char seek[NAME_MAX + 1]; /* that row in the center; "" for the first */
+	bool render_mode; /* false = raw, true = rendered */
+	enum tf_entry_kind preview_kind;
+	bool preview_has_meta;
+	off_t preview_size;
+	time_t preview_btime;
+	time_t preview_mtime;
+	bool preview_has_btime;
+
+	/* Right column actions for current selection */
+	struct tf_ui_action_item actions[TF_ACTIONS_MAX];
+	size_t action_count;
+	size_t action_index;
+
+	/* Prompts, confirms, async file jobs */
 	enum tf_prompt prompt;
 	enum tf_ask ask;
-	struct tf_op pending;     /* waits for TF_ASK_REPLACE */
-	struct tf_job job;        /* the one copy or move under way */
-	char held[PATH_MAX];      /* what was copied or cut; "" for nothing */
+	struct tf_op pending;
+	struct tf_job job;
+	char held[PATH_MAX];
 	bool held_cut;
-	char paste_into[PATH_MAX]; /* the folder a right click named, while its
-	                            * menu is open; "" for the one on show */
-	char renaming[PATH_MAX];  /* what the Rename prompt is for */
-	char last_trashed[NAME_MAX + 1]; /* most recently moved to Compost */
-	char find_before[128];           /* the narrowing before this find */
-	char chosen_before[NAME_MAX + 1]; /* and the row */
-	char history[32][PATH_MAX];
-	size_t history_count;
-	size_t history_index;
+	char paste_into[PATH_MAX];
+	char renaming[PATH_MAX];
+	char last_trashed[NAME_MAX + 1];
+
+	/* Per-folder sort memory */
 	struct {
 		char path[PATH_MAX];
 		enum tf_sort_mode sort_mode;
 		bool sort_desc;
-		char filter[128];
 	} saved[32];
 	size_t saved_count;
 };
 
-/* Set up in `startup_dir`. A face then takes it: tf_screen_open or
- * tf_window_open. */
 void tf_ui_init(struct tf_ui *ui, const struct tf_config *cfg,
                 const char *startup_dir);
 void tf_ui_close(struct tf_ui *ui);
-/* Read more of a folder or file that is still loading. */
 void tf_ui_step(struct tf_ui *ui);
 bool tf_ui_loading(const struct tf_ui *ui);
-/* The rows named by an event are chosen before it is passed on: `target` is
- * &ui->lists[column] or &ui->view. */
 void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev);
-/* Readable when the copy or move under way has news; -1 without one. */
 int tf_ui_job_fd(const struct tf_ui *ui);
-/* Take that news. */
 void tf_ui_job_step(struct tf_ui *ui);
-/* Read both folders again, standing where it stood. */
 void tf_ui_refresh(struct tf_ui *ui);
-/* The entry a column's choice is on, or NULL. */
-const struct tf_browser_entry *tf_ui_chosen(const struct tf_ui *ui, int column);
-/* Is this the row whose contents the next column shows? */
-bool tf_ui_is_shown(const struct tf_ui *ui, int column,
-                    const struct tf_browser_entry *entry);
+void tf_ui_message(struct tf_ui *ui, const char *text, bool error);
+
+/* Focus cycling (exact Tab / Shift+Tab order). */
+void tf_ui_focus_set(struct tf_ui *ui, enum tf_focus focus);
+void tf_ui_focus_step(struct tf_ui *ui, int delta);
+
+/* Find controls. */
+void tf_ui_set_find(struct tf_ui *ui, const char *query);
+void tf_ui_toggle_regex(struct tf_ui *ui);
+
+/* Left column controls. */
+void tf_ui_section_toggle(struct tf_ui *ui, enum tf_left_section sec);
+size_t tf_ui_left_count(struct tf_ui *ui, enum tf_left_section sec);
+bool tf_ui_left_info(struct tf_ui *ui, enum tf_left_section sec, size_t index,
+                     const char **path, const char **label,
+                     enum tf_entry_kind *kind, bool *broken);
+void tf_ui_left_hover(struct tf_ui *ui, enum tf_left_section sec, size_t index);
+void tf_ui_left_click(struct tf_ui *ui, enum tf_left_section sec, size_t index);
+void tf_ui_explorer_toggle(struct tf_ui *ui, size_t index);
+
+/* Center column controls. */
+bool tf_ui_selected_is_dir(const struct tf_ui *ui);
+const struct tf_browser_entry *tf_ui_center_chosen(const struct tf_ui *ui);
+void tf_ui_center_hover(struct tf_ui *ui, size_t index);
+void tf_ui_center_click(struct tf_ui *ui, size_t index, bool again);
+void tf_ui_set_render(struct tf_ui *ui, bool rendered);
+enum tam_render_format tf_ui_preview_format(const struct tf_ui *ui);
+
+/* Action runner (from buttons, menu, or keybinds). */
+void tf_ui_action_run(struct tf_ui *ui, const char *id);
+
+/* Path helpers. */
 bool tf_is_top(const char *path);
 const char *tf_base_name(const char *path);
-/* Show a line at the bottom until the next action. */
-void tf_ui_message(struct tf_ui *ui, const char *text, bool error);
+void tf_parent_of(const char *path, char out[PATH_MAX]);
 
 #endif

@@ -1,7 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The three columns in a window, drawn through tam-atom. main.c needs only
- * tf_window_run; the rest is here for tests/test_window.c, which draws into
- * memory. */
+/* The VS Code-style explorer in a window, drawn through tam-atom. */
 #ifndef TAM_FILE_WINDOW_H
 #define TAM_FILE_WINDOW_H
 
@@ -10,21 +8,23 @@
 #include <atom/bars.h>
 #include <atom/reader.h>
 #include <atom/rows.h>
+#include <tam_render.h>
 #include <tam_watch.h>
 
 struct tf_window;
 
-/* One list, as the widget asks for its rows. */
-struct tf_rows {
+struct tf_win_rows {
 	struct tf_window *window;
-	int column;
-	char name[NAME_MAX * 4 + 4];
+	int kind; /* 0..2 = TF_SEC_*, 3 = center */
+	char name[NAME_MAX * 4 + 128];
+	char sub[PATH_MAX + 32];
 	char size[16], created[24], updated[24];
-	/* What the widget was last told. */
+	/* Cache key to avoid unnecessary refreshes during hover */
 	char path[PATH_MAX];
-	char filter[128];
-	size_t count, total, shown;
-	bool complete, locked;
+	size_t count;
+	bool complete;
+	bool sorted_desc;
+	int sort_mode;
 };
 
 struct tf_window {
@@ -32,57 +32,71 @@ struct tf_window {
 	tam_tui_actions_t *actions;
 	tam_tui_press_t press;
 	char hints[160];
-	atom_widget *win, *outer, *inner; /* left | (center | right) */
-	atom_widget *lists[2];
-	atom_widget *details[7];
-	atom_widget *header, *reader, *bar, *status;
-	struct tf_rows rows[2];
-	double shares[2];    /* of outer and inner, while a column is closed */
-	int focus;           /* the column that has the keyboard */
-	bool alert, bad_note; /* styles in use */
+
+	atom_widget *win, *header;
+	/* Persistent top Find surface */
+	atom_widget *find_entry, *regex_btn, *clear_btn, *find_note;
+	bool syncing_find, regex_on, find_err_on;
+	/* Main 3-column split */
+	atom_widget *outer, *inner;
+	/* Left column: Matches, Explorer, History */
+	atom_widget *sec_hdr[TF_SEC_COUNT];
+	atom_widget *sec_lists[TF_SEC_COUNT];
+	struct tf_win_rows sec_rows[TF_SEC_COUNT];
+	char sec_hdr_text[TF_SEC_COUNT][64];
+	/* Center column: mode bar + folder table + file reader */
+	atom_widget *center_bar, *center_info;
+	atom_widget *raw_btn, *render_btn;
+	bool raw_on, render_on;
+	atom_widget *center_list;
+	struct tf_win_rows center_rows;
+	atom_widget *reader;
+	/* Right column: Details + Actions */
+	atom_widget *details[9];
+	atom_widget *action_btns[TF_ACTIONS_MAX];
+	bool action_danger[TF_ACTIONS_MAX];
+	char action_ids[TF_ACTIONS_MAX][32];
+	/* Bottom prompt overlay & status */
+	atom_widget *bar, *status;
+
+	double shares[2];
+	int focus_kind;     /* last synced enum tf_focus */
+	size_t focus_act;   /* last synced action_index */
+	bool alert, bad_note;
 	char title[PATH_MAX + 16];
 
-	/* What the reader shows. */
+	/* Preview / rendered document state */
 	char text_path[PATH_MAX];
 	size_t text_len, text_top;
+	bool using_rendered;
+	int rendered_cols;
+	struct tam_render_buf rendered;
 
-	/* A press on a file, which a second one opens. */
+	/* Double-click tracking */
 	char pressed[PATH_MAX];
-	bool locked_before;
-	/* The menu of a right click: opened after the press, for this entry. */
+	/* Context menu state */
 	bool menu_press, menu_wanted;
 	char menu_for[PATH_MAX];
 
-	/* Changes to the folders on show. */
+	/* External folder watches & timers */
 	tam_watch_t *watch;
-	int watch_ids[2];
-	char watched[2][PATH_MAX];
-	int64_t looked;      /* when they were last read again */
-	int later;           /* the timer for changes that came too soon */
-	int job_fd, keys_fd; /* being watched, or -1 */
+	int watch_id;
+	char watched[PATH_MAX];
+	int64_t looked;
+	int later;
+	int job_fd, keys_fd;
 	bool over;
 	int code;
 };
 
-/* Show `ui`, which has been set up, in win. Takes `actions` over. -1 without
- * memory. */
 int tf_window_open(struct tf_window *w, atom_widget *win, struct tf_ui *ui,
                    tam_tui_actions_t *actions);
-/* A key press in a column. */
 bool tf_window_key(void *data, const tam_key_event_t *key);
-/* Do one action of the table by its name. */
 void tf_window_action(struct tf_window *w, const char *id);
-/* The line typed in the bar, or NULL for Escape. */
 void tf_window_answer(struct tf_window *w, const char *text);
-/* A left press on a row, or ATOM_ROWS_NONE; again: twice at once. */
-void tf_window_press(struct tf_window *w, int column, size_t row, bool again);
-/* A right press on a row. The menu opens on the next turn of the loop. */
-void tf_window_menu(struct tf_window *w, int column, size_t row);
 void tf_window_close(struct tf_window *w);
 
 #define TF_NO_WINDOW (-1)
-/* The whole program in a window: its exit status, or TF_NO_WINDOW with the
- * reason in `why`, and then `actions` is untouched. `note` is shown first. */
 int tf_window_run(const struct tf_config *cfg, tam_tui_actions_t *actions,
                   const char *startup_dir, const char *note, char *why,
                   size_t cap);
