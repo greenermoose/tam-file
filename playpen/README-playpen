@@ -28,3 +28,6 @@ IN THIS REPOSITORY
   keymap.ini     an example keymap using the shared Tamlinux defaults
   theme.ini      an example theme with ASCII borders for TERM=linux;
                  try build/tam-file --config-dir playpen
+
+  workshop/     Compare four file viewer layouts with the same sample files.
+                Run make -C playpen/workshop run. See workshop/README.

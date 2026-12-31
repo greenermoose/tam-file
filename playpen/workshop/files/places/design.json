@@ -1,0 +1,12 @@
+{
+  "name": "Places",
+  "about": "Keep destinations and neighboring folders visible together. The preview moves below when space is tight.",
+  "try": [
+    "Jump to Downloads and back with the breadcrumb controls.",
+    "Press T and compare the folder preview."
+  ],
+  "dock": "../../viewer",
+  "env": {
+    "TAM_DOCK_FILE_TRIAL": "places"
+  }
+}

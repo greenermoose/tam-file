@@ -1,0 +1,6 @@
+{
+ "title":"File viewer",
+ "kind":"graphical",
+ "about":"Explore the same sample folders in four layouts. Maximize the viewer inside the showcase or press T for 80 columns.",
+ "designs":["today","places","focus","columns"]
+}

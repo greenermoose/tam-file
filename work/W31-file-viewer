@@ -1,0 +1,52 @@
+W31 FILE VIEWER WORKSHOP
+
+Date: 2026-12-30
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+Commits: this one
+
+GUIDANCE
+
+  Fred: "Workshop file viewer. What I need help with are
+
+  1) How to show common starting points in left column, such as / (root),
+  ~ (home folder), ~/Documents, ~/Downloads, recent files, etc. What
+  should be shown and how to show it?
+  2) How to display current folder -- we are showing in top bar but it
+  seems too distant from the center column.
+  3) Should we always show three columns, or on taller-than-wide windows
+  should be put content view below center column?
+  4) What should we show in contents panel for folders and other things
+  besides files?
+
+  Please think about great UI/UX and suggest a few ways we can improve the
+  UI/UX for tam-file."
+
+  Fred: "Implement the plan."
+
+  Fred: "Save your plan along with instructions in tam-file so I can have
+  another agent work on it from here. Document how to do this: I want to
+  use you and claude to plan a workshop and do the first pass, then be
+  able to hand the project off to another agent to finish. Think through
+  what folders each repo should have and how this "design, then handoff"
+  process should work and be documented so it goes smoothly. Consider what
+  should be added to tam-idol for this to work well in all repos. Is
+  playpen the right folder for this work, or should there be a workshop or
+  design folder?"
+
+DONE
+
+  Four native trials share a sample filesystem. P07 describes the
+  remaining comparison. WORKFLOW.md proposes a reusable handoff.
+  Workshop validation and 20 offscreen layout cases passed. A private
+  headless showcase switched through all four focused trial windows.
+
+FAILED
+
+  Tiling beside the sample terminals left only 628 by 331 pixels.
+  Each trial now opens floating at 1040 by 620. Fixed status clipping.
+
+HANDOFF
+
+  Finish P07 in the playpen. Fred chooses after the comparison.
+  No production behavior changed.

@@ -4,10 +4,12 @@
 `libtam`, inspired by Yazi and tailored for Tamlinux workflows across
 modern terminals and bare Linux consoles (`TERM=linux`).
 
-- **Current version:** `0.3.20` (branch `dev`; PH02 in progress)
+- **Current version:** `0.3.21` (branch `dev`; PH02 in progress)
 - **Progress:** 1 of 6 phases done (PH02 directory browser in progress)
 - **Versioning:** Semantic versioning; pre-1.0 minor versions mark
   phases, culminating in `1.0.0` for Tamlinux integration and hardening.
+
+- **0.3.21** — [P07 file viewer Workshop](plans/P07-file-viewer.md), an isolated comparison. The installed viewer behaves as in 0.3.20.
 
 ## Phase summary
 

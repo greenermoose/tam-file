@@ -3,10 +3,13 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W30
+Updated: 2026-12-30, with W31
 
 
 STATE
+
+  0.3.21 on dev (W31). File viewer Workshop under playpen/workshop.
+  Production behavior is unchanged. The first pass is ready to compare.
 
   0.3.20 on dev (W30): the build takes ATOM_PREFIX, so Grow can build it.
 
@@ -102,10 +105,16 @@ STATE
 
 NEXT
 
+  Workshop track: read plans/P07-file-viewer.md, then run
+  make -C playpen/workshop check. Start with baseline click behavior.
+  See playpen/workshop/WORKFLOW.md for the handoff procedure.
+
   1. F2 on the Linux console: libtam's key parser does not read ESC [ [ B.
 
 
 WAITING FOR FRED
+
+  - Compare the four file viewer trials. No design chosen yet.
 
   - Try 0.3.18 in a window: open files and folders, right click, drag the
     columns, rename, delete and restore.

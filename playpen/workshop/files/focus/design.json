@@ -1,0 +1,12 @@
+{
+  "name": "Focus",
+  "about": "A larger folder heading and a Places chooser leave space for filenames. Expand the preview with Space.",
+  "try": [
+    "Open Places and choose Documents.",
+    "Lock a row and press Space, then Escape."
+  ],
+  "dock": "../../viewer",
+  "env": {
+    "TAM_DOCK_FILE_TRIAL": "focus"
+  }
+}

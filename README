@@ -11,7 +11,7 @@ three-pane Miller-column UX and async task model while following the
 shared Tamlinux key map -- before diverging to add Tamlinux-native
 features and omit unnecessary complexity.
 
-Status: 0.3.20 on branch dev browses, finds, sorts and opens files, and
+Status: 0.3.21 on branch dev browses, finds, sorts and opens files, and
 copies, moves, renames, composts and restores them one at a time. See
 ROADMAP.md.
 
@@ -116,7 +116,7 @@ WHERE THINGS ARE
   src/             C sources. ui.c is what the program does; screen.c shows
                    it as text and window.c in a window
   tests/           C unit tests and the CLI test script
-  playpen/         example INI files for trying the shell
+  playpen/         example INI files and the file viewer Workshop (P07)
   plans/           one plan per work phase (P01, P02, ...)
   bugs/            one record per bug (B1, B2, ...)
   reviews/         one record per review (R1, R2, ...)

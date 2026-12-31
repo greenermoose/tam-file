@@ -1,0 +1,12 @@
+{
+  "name": "Columns",
+  "about": "Short destination labels above neighboring folders. The preview stays alongside the files.",
+  "try": [
+    "Try the shortcut strip and the breadcrumbs.",
+    "Press T and compare long filenames with Places."
+  ],
+  "dock": "../../viewer",
+  "env": {
+    "TAM_DOCK_FILE_TRIAL": "columns"
+  }
+}

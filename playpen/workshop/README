@@ -1,0 +1,39 @@
+FILE VIEWER WORKSHOP
+
+Run make check here, then make run. With the files folder linked into
+~/.local/share/tamlinux/workshops, use tam-workshop files directly.
+For one window outside the showcase run ./viewer places (or today, focus,
+columns). The viewer uses tam-atom and a fixed sample tree in memory.
+Nothing in the tree is connected to your files. Today models the existing
+layout. The metadata and document excerpts are examples. The picture is
+represented by its caption and dimensions. No file operations run.
+
+The graphical showcase changes the dock process when you switch designs.
+The viewer launcher keeps that process running the real dock and opens a
+trial window as its child. Switching designs ends that window too. The
+two usual sample terminals remain behind it. Meta+Shift+F toggles full
+screen in the showcase. Meta+T returns a floating window to tiling.
+
+TRY
+
+  Start in ~/Code/tamlinux/tam-file. Hover over src and tests. Click to
+  hold a preview, then move to another row. A star marks the locked row.
+  Click the held row again to enter a directory or read a file. Escape
+  releases a lock. Pointing at a sibling explores it unless locked.
+  Places and breadcrumbs require a click. Open a document and check Recent.
+
+  P             Places
+  Tab          Switch between navigation and the file list
+  Up, Down     Choose a row
+  Right, Enter Open
+  Left         Parent folder
+  B            Back
+  L            Toggle preview lock
+  Space        Expand or restore preview
+  PgUp, PgDn   Scroll preview
+  Escape       Return from preview, dismiss navigation or release lock
+  T            Limit the canvas to 80 columns and 24 rows, or restore
+
+Compare wide, tiled and tall windows. T represents a terminal in the
+graphical viewer when the window has room. It does not launch a TUI.
+For a compact layout in Columns, Rec opens Recent and Bin opens Compost.

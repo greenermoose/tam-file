@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A folder has no body. The virtual collections never touch the host.
+enum {
+	ROOT,
+	HOME,
+	CODE,
+	PROJECT,
+	FILES,
+	SRC,
+	DOCS,
+	DOWNLOADS,
+	PHOTOS,
+	EMPTY,
+	BIN,
+	ETC,
+	COMPOST,
+	RECENT,
+	GUIDE,
+	PHOTO,
+	NOTES,
+	ARCHIVE,
+	COUNT = 40
+};
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+struct entry {
+	int parent;
+	const char *name, *kind, *body;
+};
+static const struct entry items[COUNT] = {
+    [ROOT] = {-1, "/"},
+    [HOME] = {ROOT, "~"},
+    [CODE] = {HOME, "Code"},
+    [PROJECT] = {CODE, "tamlinux"},
+    [FILES] = {PROJECT, "tam-file"},
+    [SRC] = {FILES, "src"},
+    [DOCS] = {HOME, "Documents"},
+    [DOWNLOADS] = {HOME, "Downloads"},
+    [PHOTOS] = {HOME, "Pictures"},
+    [EMPTY] = {HOME, "Empty"},
+    [BIN] = {ROOT, "bin"},
+    [ETC] = {ROOT, "etc"},
+    [COMPOST] = {-1, "Compost"},
+    [RECENT] = {-1, "Recent"},
+    [GUIDE] =
+	{DOCS, "Field guide.pdf", "PDF   6 pages",
+	 "BIRDS OF THE MARSH\n\n1   The reed beds\n2   Open water\n3   Trails at dusk"},
+    [PHOTO] = {PHOTOS, "Tidepool.jpg", "Photo   3024 x 2016",
+	       "Tidepool at low water\nCape Ann   Sunday"},
+    [NOTES] = {DOCS, "Notes.md", "Markdown   386 B",
+	       "Saturday walk\n\nMeet at the old bridge.\nBring binoculars and a "
+	       "map.\n\nCheck the tide before leaving."},
+    [ARCHIVE] = {DOWNLOADS, "Sources.tar.gz", "Archive   4.1 MiB",
+		 "src/\ninclude/\nREADME\nMakefile"},
+    {FILES, "tests"},
+    {FILES, "README", "Text   3 KiB",
+     "TAM-FILE\n\nFile manager for the terminal\nand the desktop.\n\nBuild and try\n\n  "
+     "make\n  make test"},
+    {FILES, "Makefile", "Text   8 KiB",
+     "all: build/tam-file\n\ntest: all\n    ./tests/run"},
+    {SRC, "browser.c", "C source   12 KiB",
+     "#include <dirent.h>\n\n/* Read the next folder. */"},
+    {SRC, "preview.c", "C source   6 KiB", "/* Read a little at a time. */"},
+    {PROJECT, "tam-pane"},
+    {PROJECT, "tam-view"},
+    {DOWNLOADS, "December 2026 - shoreline survey and observations.csv", "CSV   92 KiB",
+     "site,depth,time\nEast,4,09:30\nWest,7,11:00"},
+    {DOWNLOADS, "Last report", "Broken link", "Missing target\n~/Documents/old.pdf"},
+    {DOWNLOADS, "Pipe", "Named pipe", "Contents never read"},
+    {COMPOST, "Draft.txt", "Composted yesterday", "From ~/Documents\n\nFirst draft"},
+    {DOCS, "Letters"},
+    {DOCS, "Receipts"},
+    {DOCS, "Field notes"},
+    {DOCS, "Maps"},
+    {DOCS, "Reading list.txt", "Text   56 B", "Walden\nThe Outermost House"},
+    {DOCS, "Sketches"},
+    {DOCS, "Travel"},
+    {DOCS, "Work"},
+    {HOME, "Music"},
+    {HOME, "Videos"},
+    {ETC, "hosts", "Text   21 B", "127.0.0.1 localhost"}};

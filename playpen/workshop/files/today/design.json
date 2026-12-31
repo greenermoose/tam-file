@@ -1,0 +1,12 @@
+{
+  "name": "Today",
+  "about": "A model of the current three columns. The path is in the window header.",
+  "try": [
+    "Look for the current folder while browsing.",
+    "Compare a folder with a text file."
+  ],
+  "dock": "../../viewer",
+  "env": {
+    "TAM_DOCK_FILE_TRIAL": "today"
+  }
+}
