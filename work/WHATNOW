@@ -3,10 +3,14 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W36
+Updated: 2027-01-01, with W38
 
 
 STATE
+
+  0.4.9 on dev (W38): the build uses the libtam in
+  LIBTAM_PREFIX when you name it, then PKG_CONFIG_PATH, then ~/.local.
+  The program is unchanged.
 
   0.4.8 on dev (W37): The shared Guide replaces tam-file's own, in the window and the terminal.
 
