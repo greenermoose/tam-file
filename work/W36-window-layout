@@ -3,7 +3,7 @@ W36 FILE MANAGER WINDOW LAYOUT
 Date: 2027-01-01
 AI harness: Codex 0.180.0
 AI model: gpt-6.2-sol
-Commits: This commit
+Commits: 6bab55a and this follow-up
 Transcript: Retained privately by the author.
 
 GUIDANCE
@@ -13,6 +13,9 @@ GUIDANCE
   fit and all three are expanded, give Explorer half the space and a
   quarter each to Matches and History."
 
+  Fred (follow-up excerpt): "Either simple wrap or wrap with \ to show
+  continuation. You decide best practice."
+
 DONE
 
   - Keep all three sidebar headings visible above independent lists.
@@ -21,6 +24,8 @@ DONE
   - Title the window File Manager. Show the filename next to the
     right-aligned Raw and Rendered buttons.
   - Show permissions, user, group and symbolic link target as fields.
+  - Wrap long Details values, preferring path separators and aligning
+    continuation lines under the value. Verify reflow on pane resize.
   - Verify the layout and scrolling at 100% and 150% scale in the
     offscreen tests and run the full suite with headless Wayland.
 
@@ -30,4 +35,4 @@ FAILED
 
 HANDOFF
 
-  - The v0.4.6 development build is ready for a desktop trial.
+  - The v0.4.7 development build is ready for a desktop trial.

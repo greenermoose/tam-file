@@ -201,19 +201,46 @@ static void test_preview_header(struct tf_window *w, const char *folder)
 	tf_window_action(w, "path");
 	tf_window_answer(w, path);
 	pump(w->win);
-	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_TYPE]), "Symbolic link") == 0);
-	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_PERMISSIONS]), "rwx rwx rwx") == 0);
-	check(*atom_label_text_get(w->details[TF_DETAIL_USER]));
-	check(*atom_label_text_get(w->details[TF_DETAIL_GROUP]));
-	check(strstr(atom_label_text_get(w->details[TF_DETAIL_TARGET]), "/notes.md"));
-	check(!atom_visible_get(w->details[TF_DETAIL_STATUS]));
+	check(strcmp(w->details[TF_DETAIL_TYPE].text, "Symbolic link") == 0);
+	check(strcmp(w->details[TF_DETAIL_PERMISSIONS].text, "rwx rwx rwx") == 0);
+	check(*w->details[TF_DETAIL_USER].text);
+	check(*w->details[TF_DETAIL_GROUP].text);
+	check(strstr(w->details[TF_DETAIL_TARGET].text, "/notes.md"));
+	check(!atom_visible_get(w->details[TF_DETAIL_STATUS].value));
 	check(snprintf(path, sizeof path, "%s/broken", folder) < (int)sizeof path);
 	check(symlink("missing", path) == 0);
 	tf_window_action(w, "path");
 	tf_window_answer(w, path);
 	pump(w->win);
-	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_TARGET]), "missing") == 0);
-	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_STATUS]), "Target is missing") == 0);
+	check(strcmp(w->details[TF_DETAIL_TARGET].text, "missing") == 0);
+	check(strcmp(w->details[TF_DETAIL_STATUS].text, "Target is missing") == 0);
+
+	check(snprintf(path, sizeof path, "%s/long-target", folder) < (int)sizeof path);
+	check(symlink(name, path) == 0);
+}
+
+static void test_wrapped_details(struct tf_window *w, const char *folder)
+{
+	char path[PATH_MAX], expected[PATH_MAX], name[NAME_MAX + 1];
+	memset(name, 'W', NAME_MAX);
+	name[NAME_MAX] = '\0';
+	check(snprintf(path, sizeof path, "%s/long-target", folder) < (int)sizeof path);
+	check(snprintf(expected, sizeof expected, "%s/%s", folder, name) < (int)sizeof expected);
+
+	tf_window_action(w, "path");
+	tf_window_answer(w, path);
+	pump(w->win);
+	struct tf_win_detail *target = &w->details[TF_DETAIL_TARGET];
+	check(strcmp(target->text, expected) == 0);
+	struct atom_rect before = atom_geometry(target->value);
+	struct atom_rect label = atom_geometry(w->detail_labels[TF_DETAIL_TARGET]);
+	check(before.h > 2 * label.h);
+	check(before.x == atom_geometry(w->details[TF_DETAIL_NAME].value).x);
+	atom_panes_ratio_set(w->inner, 0.82);
+	pump(w->win);
+	struct atom_rect after = atom_geometry(target->value);
+	check(after.w < before.w && after.h > before.h);
+	check(strcmp(target->text, expected) == 0);
 }
 
 int main(void)
@@ -261,7 +288,7 @@ int main(void)
 	struct atom_rect name_label = atom_geometry(w.detail_labels[0]);
 	struct atom_rect type_label = atom_geometry(w.detail_labels[1]);
 	check(name_label.x + name_label.w == type_label.x + type_label.w);
-	check(atom_geometry(w.details[0]).x == atom_geometry(w.details[1]).x);
+	check(atom_geometry(w.details[0].value).x == atom_geometry(w.details[1].value).x);
 
 	/* 2. Tab and Shift+Tab exact ring */
 	tf_ui_focus_set(&ui, TF_FOCUS_FIND);
@@ -432,6 +459,7 @@ int main(void)
 		check(ui.find.count == 1);
 		check(atom_geometry(w.left[TF_SEC_MATCHES].rows).h <
 		      atom_geometry(w.left[TF_SEC_HISTORY].rows).h / 2);
+		test_wrapped_details(&w, work);
 		tf_window_close(&w);
 		tf_ui_close(&ui);
 	}

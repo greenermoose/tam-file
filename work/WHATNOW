@@ -7,6 +7,10 @@ Updated: 2027-01-01, with W36
 
 
 STATE
+
+  0.4.7 on dev (W36). Long Details values wrap and reflow when the
+  panel is resized. Long symbolic link targets retain their full text.
+
   0.4.6 on dev (W36). The sidebar headings stay visible while their
   lists scroll independently. The File Manager title, preview header
   and labeled metadata are ready for a desktop trial.

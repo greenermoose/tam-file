@@ -36,6 +36,13 @@ struct tf_win_rows {
 	int sort_mode;
 };
 
+struct tf_win_detail {
+	atom_widget *value;
+	char text[PATH_MAX + 64];
+	int height;
+	bool danger;
+};
+
 struct tf_window {
 	struct tf_ui *ui;
 	tam_tui_actions_t *actions;
@@ -59,7 +66,8 @@ struct tf_window {
 	struct tf_win_rows center_rows;
 	atom_widget *reader;
 	/* Right column: Details + Actions */
-	atom_widget *details[TF_DETAIL_COUNT], *detail_labels[TF_DETAIL_COUNT];
+	struct tf_win_detail details[TF_DETAIL_COUNT];
+	atom_widget *detail_labels[TF_DETAIL_COUNT];
 	atom_widget *action_groups[TF_ACTIONS_MAX];
 	atom_widget *action_btns[TF_ACTIONS_MAX];
 	bool action_danger[TF_ACTIONS_MAX];
@@ -70,7 +78,7 @@ struct tf_window {
 	double shares[2];
 	int focus_kind;     /* last synced enum tf_focus */
 	size_t focus_act;   /* last synced action_index */
-	bool alert, bad_note;
+	bool alert;
 	atom_widget *focus_target;
 
 	/* Preview / rendered document state */

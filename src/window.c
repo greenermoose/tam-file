@@ -671,22 +671,68 @@ static void show_center(struct tf_window *w, enum way way)
 	w->text_len = p->len;
 }
 
+static void draw_detail(atom_widget *canvas, struct atom_surface *surface,
+                        struct atom_rect area, void *data)
+{
+	struct tf_win_detail *detail = data;
+	const struct atom_theme *theme = atom_theme_get();
+	const char *style = detail->danger ? "danger" : NULL;
+	int size = atom_theme_metric(theme, "label", style, NULL, "font");
+	struct atom_font *font = atom_widget_font(canvas, ATOM_FONT_SANS, size);
+	if (!font)
+		return;
+	atom_color color = atom_theme_color(theme, "label", style, NULL, "fg");
+	const char *text = detail->text;
+	size_t remaining = strlen(text);
+	int lines = 0;
+	while (remaining) {
+		size_t next;
+		size_t len = atom_text_break(font, text, remaining, area.w, &next);
+		if (len == next && next < remaining) {
+			/* Prefer a path separator before breaking a long component. */
+			for (size_t i = len; i > len / 2; i--) {
+				if (text[i - 1] == '/') {
+					len = next = i;
+					break;
+				}
+			}
+		}
+		int baseline = area.y + font->ascent + lines * font->line_h;
+		if (baseline - font->ascent < surface->clip.y + surface->clip.h &&
+		    baseline - font->ascent + font->line_h > surface->clip.y)
+			atom_text_draw(surface, font, area.x, baseline, text, len, color);
+		text += next;
+		remaining -= next;
+		lines++;
+	}
+	int scale = atom_widget_px(canvas, 120);
+	int height = (lines * font->line_h * 120 + scale - 1) / scale;
+	if (height != detail->height) {
+		detail->height = height;
+		/* Request layout after this paint. The value never sets a width minimum. */
+		atom_min_size(canvas, 0, height);
+	}
+}
+
 static void show_details_and_actions(struct tf_window *w)
 {
 	struct tf_ui *ui = w->ui;
 	struct tf_details details;
 	tf_words_details(ui, &details);
 	for (int i = 0; i < TF_DETAIL_COUNT; i++) {
-		char text[PATH_MAX + 64];
+		struct tf_win_detail *detail = &w->details[i];
+		char text[sizeof detail->text];
 		tam_render_label(text, sizeof text, PATH_MAX, details.values[i]);
-		if (strcmp(atom_label_text_get(w->details[i]), text) != 0) {
-			atom_label_text_set(w->details[i], text);
-			atom_tooltip_set(w->details[i], *text ? text : NULL);
+		bool danger = i == TF_DETAIL_STATUS && ui->preview.error;
+		if (strcmp(detail->text, text) != 0 || detail->danger != danger) {
+			snprintf(detail->text, sizeof detail->text, "%s", text);
+			detail->danger = danger;
+			atom_tooltip_set(detail->value, *text ? text : NULL);
+			atom_canvas_redraw(detail->value);
 		}
-		set_visible(w->details[i], *text != '\0');
+		set_visible(detail->value, *text != '\0');
 		set_visible(w->detail_labels[i], *text != '\0');
 	}
-	restyle(w->details[TF_DETAIL_STATUS], &w->bad_note, ui->preview.error, "danger");
 
 	const char *previous_group = "";
 	for (size_t i = 0; i < TF_ACTIONS_MAX; i++) {
@@ -1506,8 +1552,10 @@ static bool build(struct tf_window *w)
 		w->detail_labels[i] = atom_label_add(label, tf_detail_labels[i]);
 		atom_style(w->detail_labels[i], "small");
 		atom_align(w->detail_labels[i], ATOM_END, ATOM_START);
-		w->details[i] = atom_label_add(value, "");
-		atom_align(w->details[i], ATOM_FILL, ATOM_START);
+		struct tf_win_detail *detail = &w->details[i];
+		detail->value = atom_canvas_add(value, draw_detail, detail);
+		detail->height = 20;
+		atom_min_size(detail->value, 0, detail->height);
 	}
 	atom_separator_add(act_box);
 	atom_style(atom_label_add(act_box, "Actions"), "heading");
