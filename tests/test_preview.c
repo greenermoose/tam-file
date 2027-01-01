@@ -19,7 +19,7 @@ static void check_at(bool ok, int line, const char *what)
 	if (ok)
 		return;
 	fprintf(stderr, "test_preview: line %d: %s\n  %s | %s | %s | %s\n",
-	        line, what, p.about, p.access, p.note, p.place);
+	        line, what, p.about, p.permissions, p.note, p.place);
 	exit(1);
 }
 
@@ -116,8 +116,8 @@ int main(void)
 	check(symlink("text", path) == 0);
 	show(dir, "good");
 	path_of("text", path);
-	check(strcmp(p.note, "Goes to the file") == 0 &&
-	      strstr(p.place, "/text") && tf_preview_count(&p) == 0);
+	check(!*p.note && strstr(p.place, "/text") && tf_preview_count(&p) == 0);
+	check(strcmp(p.permissions, "rwx rwx rwx") == 0 && *p.user && *p.group);
 	path_of("round", path);
 	check(symlink("round", path) == 0);
 	show(dir, "round");
@@ -129,7 +129,7 @@ int main(void)
 		check(chmod(path, 0) == 0);
 		show(dir, "text");
 		check(p.error && strstr(p.note, "denied") &&
-		      strncmp(p.access, "---------", 9) == 0);
+		      strcmp(p.permissions, "--- --- ---") == 0);
 	}
 	tf_preview_close(&p);
 	check(!*p.path && tf_preview_count(&p) == 0);

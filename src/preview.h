@@ -15,8 +15,9 @@ struct tf_preview {
 	char path[PATH_MAX]; /* "" when nothing is shown */
 	char name[NAME_MAX + 1];
 	char about[128];     /* size and date */
-	char access[160];    /* permissions and owner */
-	char note[128];      /* where a link goes, or why no text shows */
+	char permissions[12];
+	char user[256], group[256];
+	char note[128];      /* why no text shows */
 	char place[PATH_MAX]; /* a link's destination */
 	bool error;          /* the note is an error */
 	bool loading;        /* `fd` is open and there is more to read */

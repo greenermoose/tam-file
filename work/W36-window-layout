@@ -1,0 +1,33 @@
+W36 FILE MANAGER WINDOW LAYOUT
+
+Date: 2027-01-01
+AI harness: Codex 0.180.0
+AI model: gpt-6.2-sol
+Commits: This commit
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+  Fred: "Allocate space dynamically. But if all three have more than can
+  fit and all three are expanded, give Explorer half the space and a
+  quarter each to Matches and History."
+
+DONE
+
+  - Keep all three sidebar headings visible above independent lists.
+    Share unused space and use a 1:2:1 split while all lists overflow.
+  - Use the shared scrollbar for hover, click-lock and wheel input.
+  - Title the window File Manager. Show the filename next to the
+    right-aligned Raw and Rendered buttons.
+  - Show permissions, user, group and symbolic link target as fields.
+  - Verify the layout and scrolling at 100% and 150% scale in the
+    offscreen tests and run the full suite with headless Wayland.
+
+FAILED
+
+  - Nothing remains open from verification.
+
+HANDOFF
+
+  - The v0.4.6 development build is ready for a desktop trial.

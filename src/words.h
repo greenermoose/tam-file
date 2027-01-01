@@ -10,7 +10,7 @@
 bool tf_words_unicode(const struct tf_ui *ui);
 const char *tf_words_arrow(const struct tf_ui *ui, bool desc);
 const char *tf_words_toggle(const struct tf_ui *ui, bool expanded);
-const char *tf_words_kind(enum tf_entry_kind kind, bool broken);
+const char *tf_words_kind(enum tf_entry_kind kind);
 void tf_words_size(const struct tf_browser_entry *entry, char *out, size_t cap);
 void tf_words_date(const struct tf_ui *ui, time_t when, bool valid,
                    bool with_time, char *out, size_t cap);
@@ -20,7 +20,13 @@ void tf_words_job(const struct tf_ui *ui, char *out, size_t cap);
 bool tf_words_compost(const struct tf_ui *ui, char *from, size_t from_cap,
                       char *when, size_t when_cap);
 
-enum { TF_DETAIL_COUNT = 10, TF_DETAIL_STATUS = 8, TF_GUIDE_COUNT = 10 };
+enum {
+	TF_DETAIL_NAME, TF_DETAIL_TYPE, TF_DETAIL_SIZE, TF_DETAIL_CREATED,
+	TF_DETAIL_UPDATED, TF_DETAIL_PERMISSIONS, TF_DETAIL_USER, TF_DETAIL_GROUP,
+	TF_DETAIL_TARGET, TF_DETAIL_FROM, TF_DETAIL_COMPOSTED, TF_DETAIL_STATUS,
+	TF_DETAIL_COUNT
+};
+enum { TF_DETAIL_LABEL_WIDTH = 12, TF_GUIDE_COUNT = 10 };
 extern const char *const tf_detail_labels[TF_DETAIL_COUNT];
 extern const char *const tf_guide_lines[TF_GUIDE_COUNT];
 struct tf_details {

@@ -19,6 +19,7 @@
 void atom__test_pointer(atom_widget *root, double x, double y);
 void atom__test_button_n(atom_widget *root, uint32_t button, bool pressed);
 void atom__test_key(atom_widget *root, uint32_t code, bool pressed);
+void atom__test_axis(atom_widget *root, uint32_t axis, double value, int32_t v120);
 
 static int checks, failed;
 #define check(ok) check_at((ok), __LINE__, #ok)
@@ -97,37 +98,122 @@ static int find_action_idx(const struct tf_ui *ui, const char *id)
 	return -1;
 }
 
-static void test_scrollbar(struct tf_window *w, unsigned scale)
+static size_t first_row(atom_widget *rows, unsigned scale)
+{
+	struct atom_rect r = atom_geometry(rows);
+	return atom_rows_at(rows, (r.x + 12) * 120 / (int)scale,
+	                    (r.y + 3) * 120 / (int)scale);
+}
+
+static void test_scrollbars(struct tf_window *w, unsigned scale)
 {
 	atom_widget *root = w->win;
-	atom_scroller_region_show(w->left_scroll, 0, 0, 1, 1);
-	pump(root);
-	struct atom_rect view = atom_geometry(w->left_scroll);
-	struct atom_rect content = atom_geometry(w->left_list);
-	check(content.h > view.h);
-	double x = (view.x + view.w) * 120.0 / scale - 2;
-	double y = view.y * 120.0 / scale + 4;
+	struct atom_rect headings[TF_SEC_COUNT];
+	for (int i = 0; i < TF_SEC_COUNT; i++) {
+		headings[i] = atom_geometry(w->left[i].heading);
+		check(headings[i].h > 0);
+		if (i > 0)
+			check(headings[i].y > headings[i - 1].y);
+	}
+	int matches_height = atom_geometry(w->left[TF_SEC_MATCHES].rows).h;
+	int explorer_height = atom_geometry(w->left[TF_SEC_EXPLORER].rows).h;
+	int history_height = atom_geometry(w->left[TF_SEC_HISTORY].rows).h;
+	check(abs(explorer_height - 2 * matches_height) <= 4);
+	check(abs(history_height - matches_height) <= 4);
+
 	char path[PATH_MAX];
 	snprintf(path, sizeof path, "%s", w->ui->selected_path);
-	atom__test_pointer(root, x, y);
-	atom__test_pointer(root, x, y + 22);
+	for (int i = 0; i < TF_SEC_COUNT; i++) {
+		struct tf_win_left *left = &w->left[i];
+		atom_rows_current_set(left->rows, 0, true);
+		pump(root);
+		size_t before[TF_SEC_COUNT];
+		for (int j = 0; j < TF_SEC_COUNT; j++)
+			before[j] = first_row(w->left[j].rows, scale);
+		struct atom_rect view = atom_geometry(left->rows);
+		double x = (view.x + view.w) * 120.0 / scale - 2;
+		double y = view.y * 120.0 / scale + 4;
+		atom__test_pointer(root, x, y);
+		atom__test_pointer(root, x, y + 12);
+		pump(root);
+		size_t hovered = first_row(left->rows, scale);
+		check(hovered > before[i] && hovered != ATOM_ROWS_NONE);
+		atom__test_button_n(root, ATOM_POINTER_LEFT, true);
+		atom__test_button_n(root, ATOM_POINTER_LEFT, false);
+		atom__test_pointer(root, x - 25, y + 35);
+		pump(root);
+		size_t locked = first_row(left->rows, scale);
+		check(locked > hovered && locked != ATOM_ROWS_NONE);
+		atom__test_button_n(root, ATOM_POINTER_LEFT, true);
+		atom__test_button_n(root, ATOM_POINTER_LEFT, false);
+		atom__test_pointer(root, x - 30, y + 65);
+		pump(root);
+		check(first_row(left->rows, scale) == locked);
+		check(w->ui->explorer_locked && strcmp(path, w->ui->selected_path) == 0);
+		for (int j = 0; j < TF_SEC_COUNT; j++) {
+			check(atom_geometry(w->left[j].heading).y == headings[j].y);
+			if (j != i)
+				check(first_row(w->left[j].rows, scale) == before[j]);
+		}
+	}
+	tf_ui_focus_set(w->ui, TF_FOCUS_MATCHES);
+	atom_focus(w->left[TF_SEC_MATCHES].rows);
+	size_t current = w->ui->sec_lists[TF_SEC_MATCHES].current;
+	int page = atom_rows_page_get(w->left[TF_SEC_MATCHES].rows);
+	check(current + (size_t)page < w->ui->find.count);
+	tap_key(root, ATOM_KEY_PAGEDOWN, false);
+	check(w->ui->sec_lists[TF_SEC_MATCHES].current > current);
+	check(w->ui->sec_lists[TF_SEC_MATCHES].page == page);
+	atom_widget *matches = w->left[TF_SEC_MATCHES].rows;
+	atom_widget *history = w->left[TF_SEC_HISTORY].rows;
+	size_t other = first_row(history, scale);
+	atom_rows_current_set(matches, 0, true);
 	pump(root);
-	check(atom_geometry(w->left_list).y < content.y);
-	atom__test_button_n(root, ATOM_POINTER_LEFT, true);
-	atom__test_button_n(root, ATOM_POINTER_LEFT, false);
-	int before = atom_geometry(w->left_list).y;
-	atom__test_pointer(root, x - 25, y + 60);
+	struct atom_rect r = atom_geometry(matches);
+	atom__test_pointer(root, (r.x + 15) * 120.0 / scale, (r.y + 6) * 120.0 / scale);
+	atom__test_axis(root, 0, 0, 120);
 	pump(root);
-	int locked = atom_geometry(w->left_list).y;
-	check(locked < before);
-	atom__test_button_n(root, ATOM_POINTER_LEFT, true);
-	atom__test_button_n(root, ATOM_POINTER_LEFT, false);
-	pump(root);
-	check(w->ui->explorer_locked && strcmp(path, w->ui->selected_path) == 0);
-	atom__test_pointer(root, x - 30, y + 80);
-	pump(root);
-	check(atom_geometry(w->left_list).y == locked);
-	check(strcmp(path, w->ui->selected_path) == 0);
+	check(first_row(matches, scale) > 0);
+	check(first_row(history, scale) == other);
+}
+
+static void test_preview_header(struct tf_window *w, const char *folder)
+{
+	char name[NAME_MAX + 1], path[PATH_MAX];
+	memset(name, 'W', NAME_MAX);
+	name[NAME_MAX] = '\0';
+	check(snprintf(path, sizeof path, "%s/%s", folder, name) < (int)sizeof path);
+	mk_file(path, "long name\n");
+	tf_window_action(w, "path");
+	tf_window_answer(w, path);
+	pump(w->win);
+	check(strcmp(atom_label_text_get(w->center_info), name) == 0);
+	struct atom_rect label = atom_geometry(w->center_info);
+	struct atom_rect raw = atom_geometry(w->raw_btn);
+	struct atom_rect rendered = atom_geometry(w->render_btn);
+	struct atom_rect bar = atom_geometry(w->center_bar);
+	check(label.x + label.w <= raw.x);
+	check(rendered.x + rendered.w == bar.x + bar.w - 4);
+	check(atom_disabled_get(w->render_btn));
+
+	check(snprintf(path, sizeof path, "%s/link", folder) < (int)sizeof path);
+	check(symlink("notes.md", path) == 0);
+	tf_window_action(w, "path");
+	tf_window_answer(w, path);
+	pump(w->win);
+	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_TYPE]), "Symbolic link") == 0);
+	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_PERMISSIONS]), "rwx rwx rwx") == 0);
+	check(*atom_label_text_get(w->details[TF_DETAIL_USER]));
+	check(*atom_label_text_get(w->details[TF_DETAIL_GROUP]));
+	check(strstr(atom_label_text_get(w->details[TF_DETAIL_TARGET]), "/notes.md"));
+	check(!atom_visible_get(w->details[TF_DETAIL_STATUS]));
+	check(snprintf(path, sizeof path, "%s/broken", folder) < (int)sizeof path);
+	check(symlink("missing", path) == 0);
+	tf_window_action(w, "path");
+	tf_window_answer(w, path);
+	pump(w->win);
+	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_TARGET]), "missing") == 0);
+	check(strcmp(atom_label_text_get(w->details[TF_DETAIL_STATUS]), "Target is missing") == 0);
 }
 
 int main(void)
@@ -209,7 +295,7 @@ int main(void)
 	atom_emit(w.find_entry, ATOM_CHANGED);
 	pump(awin);
 	check(ui.find.count == 1);
-	check(atom_visible_get(w.left_list));
+	check(atom_visible_get(w.left[TF_SEC_MATCHES].rows));
 	click_widget(awin, w.regex_btn);
 	check(ui.find_regex);
 	click_widget(awin, w.find_entry);
@@ -248,6 +334,12 @@ int main(void)
 	check(strcmp(ui.selected_path, md) == 0);
 	check(!atom_visible_get(w.center_list));
 	check(atom_visible_get(w.reader));
+	check(strcmp(atom_win_header_subject_get(w.header), "File Manager") == 0);
+	check(strcmp(atom_label_text_get(w.center_info), "notes.md") == 0);
+	struct atom_rect bar = atom_geometry(w.center_bar);
+	struct atom_rect raw = atom_geometry(w.raw_btn);
+	struct atom_rect rendered = atom_geometry(w.render_btn);
+	check(raw.x < rendered.x && rendered.x + rendered.w == bar.x + bar.w - 4);
 	check(!atom_disabled_get(w.render_btn));
 	click_widget(awin, w.render_btn);
 	check(ui.render_mode);
@@ -284,14 +376,16 @@ int main(void)
 
 	/* 6. History section shows clicked entries */
 	check(ui.history_count >= 2);
-	check(atom_visible_get(w.left_list));
-
-	/* 7. Collapsing Explorer leaves zero gap before History */
-	tf_ui_explorer_toggle(&ui, 0); /* collapse / */
-	tf_ui_action_run(&ui, "refresh");
-	pump(awin);
-	/* 1 Matches hdr + 1 Explorer hdr + 1 "/" row + 1 History hdr = 4 rows before History items */
-	check(tf_tree_count(&ui.tree) == 1);
+	check(atom_visible_get(w.left[TF_SEC_HISTORY].rows));
+	/* 7. A collapsed section keeps its heading and frees its body. */
+	click_widget(awin, w.left[TF_SEC_EXPLORER].heading);
+	check(!ui.sec_open[TF_SEC_EXPLORER]);
+	check(!atom_visible_get(w.left[TF_SEC_EXPLORER].rows));
+	check(atom_visible_get(w.left[TF_SEC_EXPLORER].heading));
+	click_widget(awin, w.left[TF_SEC_EXPLORER].heading);
+	check(ui.sec_open[TF_SEC_EXPLORER]);
+	check(atom_visible_get(w.left[TF_SEC_EXPLORER].rows));
+	test_preview_header(&w, work);
 
 	tf_window_close(&w);
 	tf_ui_close(&ui);
@@ -318,7 +412,26 @@ int main(void)
 			tf_ui_step(&ui);
 		tf_window_action(&w, "update");
 		pump(awin);
-		test_scrollbar(&w, scale);
+		for (int i = 0; i < 90; i++) {
+			char file[PATH_MAX + 32];
+			snprintf(file, sizeof file, "%s/scroll-%03d", work, i);
+			size_t found = tf_tree_index_of(&ui.tree, file);
+			check(found != SIZE_MAX);
+			tf_ui_left_click(&ui, TF_SEC_EXPLORER, found);
+		}
+		tf_ui_left_click(&ui, TF_SEC_EXPLORER, index);
+		tf_ui_set_find(&ui, "scroll-");
+		while (tf_ui_loading(&ui))
+			tf_ui_step(&ui);
+		tf_window_action(&w, "view-raw");
+		pump(awin);
+		test_scrollbars(&w, scale);
+		(void)atom_entry_text_set(w.find_entry, "scroll-000");
+		atom_emit(w.find_entry, ATOM_CHANGED);
+		pump(awin);
+		check(ui.find.count == 1);
+		check(atom_geometry(w.left[TF_SEC_MATCHES].rows).h <
+		      atom_geometry(w.left[TF_SEC_HISTORY].rows).h / 2);
 		tf_window_close(&w);
 		tf_ui_close(&ui);
 	}

@@ -30,12 +30,12 @@ const char *tf_words_toggle(const struct tf_ui *ui, bool expanded)
 	return expanded ? "v" : ">";
 }
 
-const char *tf_words_kind(enum tf_entry_kind kind, bool broken)
+const char *tf_words_kind(enum tf_entry_kind kind)
 {
 	switch (kind) {
 	case TF_ENTRY_DIRECTORY: return "Folder";
 	case TF_ENTRY_FILE:      return "File";
-	case TF_ENTRY_SYMLINK:   return broken ? "Broken link" : "Link";
+	case TF_ENTRY_SYMLINK:   return "Symbolic link";
 	case TF_ENTRY_FIFO:      return "Pipe";
 	case TF_ENTRY_SOCKET:    return "Socket";
 	case TF_ENTRY_DEVICE:    return "Device";
@@ -163,8 +163,8 @@ bool tf_words_compost(const struct tf_ui *ui, char *from, size_t from_cap,
 }
 
 const char *const tf_detail_labels[TF_DETAIL_COUNT] = {
-	"Name:", "Type:", "Size:", "Created:", "Updated:", "Access:",
-	"From:", "Composted:", "Status:", "Target:"
+	"Name:", "Type:", "Size:", "Created:", "Updated:", "Permissions:",
+	"User:", "Group:", "Target:", "From:", "Composted:", "Status:"
 };
 
 void tf_words_details(const struct tf_ui *ui, struct tf_details *d)
@@ -186,8 +186,9 @@ void tf_words_details(const struct tf_ui *ui, struct tf_details *d)
 	(void)tf_words_compost(ui, d->from, sizeof d->from, d->when, sizeof d->when);
 	const char *values[] = {
 		tf_base_name(ui->selected_path),
-		tf_words_kind(ui->selected_kind, ui->selected_broken),
-		d->size, d->created, d->updated, p->access, d->from, d->when, p->note, p->place
+		tf_words_kind(ui->selected_kind),
+		d->size, d->created, d->updated, p->permissions, p->user, p->group,
+		p->place, d->from, d->when, p->note
 	};
 	memcpy(d->values, values, sizeof values);
 }

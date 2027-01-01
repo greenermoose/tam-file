@@ -13,6 +13,15 @@
 
 struct tf_window;
 
+struct tf_win_left {
+	struct tf_window *window;
+	enum tf_left_section section;
+	atom_widget *heading, *rows;
+	char text[NAME_MAX * 8 + 128];
+	size_t count;
+	bool expanded;
+};
+
 struct tf_win_rows {
 	struct tf_window *window;
 	int kind; /* 0..2 = TF_SEC_*, 3 = center */
@@ -39,16 +48,9 @@ struct tf_window {
 	bool syncing_find, regex_on, find_err_on;
 	/* Main 3-column split */
 	atom_widget *outer, *inner;
-	/* Left column: unified collapsible Matches, Explorer, History canvas */
-	atom_widget *left_scroll, *left_list;
-	size_t left_total;
-	size_t left_cur;
-	bool left_active, left_locked, left_restore;
-	int left_restore_y, left_restore_h;
-	size_t left_counts[TF_SEC_COUNT];
-	unsigned left_open_mask;
-	char left_sel_path[PATH_MAX];
-	int left_sel_sec;
+	atom_widget *left_split, *left_lower;
+	struct tf_win_left left[TF_SEC_COUNT];
+	int left_selected, layout_h, layout_w;
 	/* Center column: mode bar + folder table + file reader */
 	atom_widget *center_bar, *center_info;
 	atom_widget *raw_btn, *render_btn;
@@ -69,7 +71,7 @@ struct tf_window {
 	int focus_kind;     /* last synced enum tf_focus */
 	size_t focus_act;   /* last synced action_index */
 	bool alert, bad_note;
-	char title[PATH_MAX + 16];
+	atom_widget *focus_target;
 
 	/* Preview / rendered document state */
 	char text_path[PATH_MAX];

@@ -431,14 +431,14 @@ static void draw_right(struct tf_screen *s, tam_tui_rect_t area)
 	struct tf_details details;
 	tf_words_details(ui, &details);
 	tam_tui_rect_t values = area;
-	values.col += 10;
-	values.cols -= 10;
+	values.col += TF_DETAIL_LABEL_WIDTH + 1;
+	values.cols -= TF_DETAIL_LABEL_WIDTH + 1;
 	values.rows = area.rows > 5 ? area.rows - 5 : area.rows;
 	for (int i = 0; i < TF_DETAIL_COUNT && row < values.rows; i++) {
 		if (!*details.values[i])
 			continue;
-		char label[12];
-		snprintf(label, sizeof label, "%10s", tf_detail_labels[i]);
+		char label[TF_DETAIL_LABEL_WIDTH + 1];
+		snprintf(label, sizeof label, "%*s", TF_DETAIL_LABEL_WIDTH, tf_detail_labels[i]);
 		tam_tui_put(s->tui, area, row, 0, label, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
 		row = put_wrapped(s, values, row, details.values[i],
 		                  i == TF_DETAIL_STATUS && ui->preview.error ? TAM_TUI_ROLE_ERROR :

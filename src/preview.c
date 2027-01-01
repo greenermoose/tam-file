@@ -66,22 +66,27 @@ static void describe(struct tf_preview *p, const struct stat *st)
 	describe_date(st->st_mtime, when, sizeof when);
 	snprintf(p->about, sizeof p->about, "%s, changed %s", what, when);
 
-	char mode[] = "rwxrwxrwx";
+	char mode[] = "rwx rwx rwx";
 	for (int i = 0; i < 9; i++)
 		if (!(st->st_mode & (0400u >> i)))
-			mode[i] = '-';
-	char user[32], group[32];
+			mode[i + i / 3] = '-';
+	if (st->st_mode & S_ISUID)
+		mode[2] = mode[2] == 'x' ? 's' : 'S';
+	if (st->st_mode & S_ISGID)
+		mode[6] = mode[6] == 'x' ? 's' : 'S';
+	if (st->st_mode & S_ISVTX)
+		mode[10] = mode[10] == 'x' ? 't' : 'T';
+	memcpy(p->permissions, mode, sizeof mode);
 	const struct passwd *pw = getpwuid(st->st_uid);
-	const struct group *gr = getgrgid(st->st_gid);
 	if (pw)
-		snprintf(user, sizeof user, "%s", pw->pw_name);
+		snprintf(p->user, sizeof p->user, "%s", pw->pw_name);
 	else
-		snprintf(user, sizeof user, "%lu", (unsigned long)st->st_uid);
+		snprintf(p->user, sizeof p->user, "%lu", (unsigned long)st->st_uid);
+	const struct group *gr = getgrgid(st->st_gid);
 	if (gr)
-		snprintf(group, sizeof group, "%s", gr->gr_name);
+		snprintf(p->group, sizeof p->group, "%s", gr->gr_name);
 	else
-		snprintf(group, sizeof group, "%lu", (unsigned long)st->st_gid);
-	snprintf(p->access, sizeof p->access, "%s  %s %s", mode, user, group);
+		snprintf(p->group, sizeof p->group, "%lu", (unsigned long)st->st_gid);
 }
 
 static void say(struct tf_preview *p, const char *note, bool error)
@@ -159,14 +164,12 @@ static void describe_link(struct tf_preview *p)
 	struct stat st;
 	if (stat(p->path, &st) != 0) {
 		int error = errno;
-		say(p, error == ENOENT ? "Goes to something missing:" :
+		say(p, error == ENOENT ? "Target is missing" :
 		    strerror(error), true);
 		snprintf(p->place, sizeof p->place, "%s", to);
 		return;
 	}
 	char real[PATH_MAX];
-	say(p, S_ISDIR(st.st_mode) ? "Goes to the folder" :
-	    S_ISREG(st.st_mode) ? "Goes to the file" : "Goes to", false);
 	snprintf(p->place, sizeof p->place, "%s",
 	         realpath(p->path, real) ? real : to);
 }

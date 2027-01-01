@@ -3,10 +3,13 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W35
+Updated: 2027-01-01, with W36
 
 
 STATE
+  0.4.6 on dev (W36). The sidebar headings stay visible while their
+  lists scroll independently. The File Manager title, preview header
+  and labeled metadata are ready for a desktop trial.
 
   0.4.5 on dev (W35). Explorer clicks lock the selection, and Find
   shows its root and reruns when an Explorer click changes that root.
