@@ -89,8 +89,8 @@ all:
 _all:
 	+@$(RUN_STAGE) "Build tam-file" $(MAKE) $(PAR) --no-print-directory $(B)/tam-file
 
-# These two print the version.
-$(addprefix $(B)/,main.o screen.o): VERSION
+# These objects display the version.
+$(addprefix $(B)/,main.o screen.o window.o): VERSION
 
 $(B)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)

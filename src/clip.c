@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -76,7 +77,9 @@ bool tf_clip_decode_uri(const char *line, char *out, size_t cap)
 	size_t pos = 0;
 	for (size_t i = 0; i < len; i++) {
 		unsigned char ch = (unsigned char)rest[i];
-		if (ch == '%' && i + 2 < len) {
+		if (ch == '%') {
+			if (i + 2 >= len)
+				return false;
 			int hi = hex_val((unsigned char)rest[i + 1]);
 			int lo = hex_val((unsigned char)rest[i + 2]);
 			if (hi >= 0 && lo >= 0) {
@@ -89,6 +92,7 @@ bool tf_clip_decode_uri(const char *line, char *out, size_t cap)
 				i += 2;
 				continue;
 			}
+			return false;
 		}
 		if (pos + 2 > cap)
 			return false;
@@ -127,21 +131,23 @@ bool tf_clip_parse_files(const char *payload, bool is_gnome_copied,
 		if (start < line_len && cur[start] != '#') {
 			size_t trimmed_len = line_len - start;
 			char line_buf[PATH_MAX * 3 + 16];
-			if (trimmed_len < sizeof(line_buf)) {
-				memcpy(line_buf, cur + start, trimmed_len);
-				line_buf[trimmed_len] = '\0';
-				if (need_header) {
-					if (strcmp(line_buf, "cut") == 0)
-						op = TF_CLIP_CUT;
-					else if (strcmp(line_buf, "copy") == 0)
-						op = TF_CLIP_COPY;
-					else
-						return false;
-					need_header = false;
-				} else if (count < max_paths) {
-					if (tf_clip_decode_uri(line_buf, paths[count], PATH_MAX))
-						count++;
-				}
+			if (trimmed_len >= sizeof(line_buf))
+				return false;
+			memcpy(line_buf, cur + start, trimmed_len);
+			line_buf[trimmed_len] = '\0';
+			if (need_header) {
+				if (strcmp(line_buf, "cut") == 0)
+					op = TF_CLIP_CUT;
+				else if (strcmp(line_buf, "copy") == 0)
+					op = TF_CLIP_COPY;
+				else
+					return false;
+				need_header = false;
+			} else {
+				if (count == max_paths ||
+				    !tf_clip_decode_uri(line_buf, paths[count], PATH_MAX))
+					return false;
+				count++;
 			}
 		}
 		if (!nl)
@@ -167,7 +173,7 @@ static bool write_all(int fd, const char *buf, size_t len)
 {
 	size_t off = 0;
 	while (off < len) {
-		ssize_t n = write(fd, buf + off, len - off);
+		ssize_t n = send(fd, buf + off, len - off, MSG_NOSIGNAL);
 		if (n < 0) {
 			if (errno == EINTR)
 				continue;
@@ -191,7 +197,7 @@ static bool wait_ok(pid_t pid)
 static bool run_write_stdin(char *const argv[], const char *data, size_t len)
 {
 	int fds[2];
-	if (pipe(fds) != 0)
+	if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0)
 		return false;
 	int devnull = open("/dev/null", O_WRONLY | O_CLOEXEC);
 	posix_spawn_file_actions_t fa;
@@ -220,13 +226,15 @@ static bool run_write_stdin(char *const argv[], const char *data, size_t len)
 	return wrote && ok;
 }
 
-static bool run_read_stdout(char *const argv[], char *out, size_t cap)
+/* No offer, a complete offer, or an invalid/partial transfer. */
+enum transfer { ABSENT, COMPLETE, INVALID };
+static enum transfer run_read_stdout(char *const argv[], char *out, size_t cap)
 {
 	if (!out || cap < 2)
-		return false;
+		return ABSENT;
 	int fds[2];
 	if (pipe(fds) != 0)
-		return false;
+		return ABSENT;
 	int devnull = open("/dev/null", O_RDWR | O_CLOEXEC);
 	posix_spawn_file_actions_t fa;
 	posix_spawn_file_actions_init(&fa);
@@ -246,23 +254,29 @@ static bool run_read_stdout(char *const argv[], char *out, size_t cap)
 		close(devnull);
 	if (rc != 0) {
 		close(fds[0]);
-		return false;
+		return ABSENT;
 	}
 	size_t used = 0;
-	while (used + 1 < cap) {
-		ssize_t n = read(fds[0], out + used, cap - 1 - used);
+	while (used < cap) {
+		ssize_t n = read(fds[0], out + used, cap - used);
 		if (n < 0) {
 			if (errno == EINTR)
 				continue;
+			used = cap;
 			break;
 		}
 		if (n == 0)
 			break;
 		used += (size_t)n;
 	}
-	out[used] = '\0';
 	close(fds[0]);
-	return wait_ok(pid) && used > 0;
+	bool ok = wait_ok(pid);
+	if (!used)
+		return ABSENT;
+	if (!ok || used == cap || memchr(out, 0, used))
+		return INVALID;
+	out[used] = '\0';
+	return COMPLETE;
 }
 
 static void run_quiet(char *const argv[])
@@ -324,22 +338,36 @@ bool tf_clip_read_files(enum tf_clip_op *op_out,
 	char *const gnome_argv[] = {
 		"tam-paste", "-n", "-t", "x-special/gnome-copied-files", NULL
 	};
-	if (run_read_stdout(gnome_argv, buf, BUF_CAP))
-		ok = tf_clip_parse_files(buf, true, op_out, paths, max_paths, count_out);
-	if (!ok) {
+	enum transfer result = run_read_stdout(gnome_argv, buf, BUF_CAP);
+	bool gnome = result != ABSENT;
+	if (!gnome) {
 		char *const uri_argv[] = {
 			"tam-paste", "-n", "-t", "text/uri-list", NULL
 		};
-		if (run_read_stdout(uri_argv, buf, BUF_CAP))
-			ok = tf_clip_parse_files(buf, false, op_out, paths, max_paths, count_out);
+		result = run_read_stdout(uri_argv, buf, BUF_CAP);
 	}
+	if (result == COMPLETE)
+		ok = tf_clip_parse_files(buf, gnome, op_out, paths, max_paths, count_out);
+	if (!ok && result != ABSENT && op_out)
+		*op_out = TF_CLIP_INVALID;
 	free(buf);
 	return ok;
 }
 
-void tf_clip_clear(void)
+void tf_clip_clear_cut(char *const *done, size_t count)
 {
-	if (!tf_clip_available())
+	if (!tf_clip_available() || !count)
+		return;
+	/* Another application may have copied something while the job ran. */
+	char (*paths)[PATH_MAX] = calloc(count, sizeof(*paths));
+	enum tf_clip_op op;
+	size_t n;
+	bool same = paths && tf_clip_read_files(&op, paths, count, &n) &&
+	            op == TF_CLIP_CUT && n == count;
+	for (size_t i = 0; same && i < count; i++)
+		same = strcmp(paths[i], done[i]) == 0;
+	free(paths);
+	if (!same)
 		return;
 	char *const argv[] = { "tam-copy", "--clear", NULL };
 	run_quiet(argv);

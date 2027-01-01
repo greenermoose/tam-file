@@ -1,0 +1,27 @@
+W34 CHECK THE WHOLE FILE LIST BEFORE PASTING
+
+Date: 2026-12-31
+AI harness: Codex 0.180.0
+AI model: gpt-6.3-astra
+Commits: This commit
+
+GUIDANCE
+
+  Fred: "Check the work agy and muse have done today. Does it all look
+  good? If there are any bugs, please fix them."
+
+DONE
+
+  - Reject partial transfers and malformed or oversized file lists.
+  - Keep local fallback when publishing fails. Clear only a matching
+    completed cut and discard pending work on prompt cancellation.
+  - Added parser and helper tests. make test and make sanitize passed.
+
+FAILED
+
+  - Original parsing silently accepted part of a cut. One sanitized
+    CLI text comparison differed. Five repeats and a full rerun passed.
+
+HANDOFF
+
+  Try multi-file paste and switching selections during a move.

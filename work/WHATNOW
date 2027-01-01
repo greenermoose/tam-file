@@ -3,10 +3,14 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W33
+Updated: 2026-12-31, with W34
 
 
 STATE
+
+  0.4.4 on dev (W34). File paste checks the entire clipboard list and
+  clears only a matching completed cut. Local copy and cut still work
+  without Wayland. Full tests and sanitizer rerun passed.
 
   0.4.0 on dev (W33). Redesigned tam-file UI/UX to a VS Code-style collapsible
   explorer in both window and terminal faces: persistent top Find bar with

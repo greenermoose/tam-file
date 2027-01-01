@@ -164,7 +164,7 @@ struct tf_ui {
 	char held[PATH_MAX];
 	bool held_cut;
 	char paste_into[PATH_MAX];
-	char **paste_queue;
+	char (*paste_queue)[PATH_MAX];
 	size_t paste_queue_count;
 	size_t paste_queue_pos;
 	bool paste_queue_cut;

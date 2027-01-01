@@ -929,12 +929,8 @@ void tf_ui_init(struct tf_ui *ui, const struct tf_config *cfg,
 
 static void clear_paste_queue(struct tf_ui *ui)
 {
-	if (ui->paste_queue) {
-		for (size_t i = 0; i < ui->paste_queue_count; i++)
-			free(ui->paste_queue[i]);
-		free(ui->paste_queue);
-		ui->paste_queue = NULL;
-	}
+	free(ui->paste_queue);
+	ui->paste_queue = NULL;
 	ui->paste_queue_count = 0;
 	ui->paste_queue_pos = 0;
 	ui->paste_queue_cut = false;
@@ -968,7 +964,7 @@ static void finish_paste_queue_cuts(struct tf_ui *ui)
 	if (ui->cut_done_count > 0) {
 		tf_clip_notify_cut_done((const char *const *)ui->cut_done_paths,
 		                        ui->cut_done_count);
-		tf_clip_clear();
+		tf_clip_clear_cut(ui->cut_done_paths, ui->cut_done_count);
 		clear_cut_done(ui);
 	}
 }
@@ -1017,7 +1013,8 @@ static void hold(struct tf_ui *ui, bool cut)
 	}
 	snprintf(ui->held, sizeof ui->held, "%s", path);
 	ui->held_cut = cut;
-	(void)tf_clip_publish_file(cut ? TF_CLIP_CUT : TF_CLIP_COPY, path);
+	if (tf_clip_publish_file(cut ? TF_CLIP_CUT : TF_CLIP_COPY, path))
+		ui->held[0] = 0;
 	rebuild_actions(ui);
 	snprintf(text, sizeof text, "%s %.255s; Ctrl+V pastes it",
 	         cut ? "Cut" : "Copied", tf_base_name(path));
@@ -1113,8 +1110,6 @@ static void begin(struct tf_ui *ui, const struct tf_op *op)
 	}
 }
 
-static void begin(struct tf_ui *ui, const struct tf_op *op);
-
 static void paste_next_queued(struct tf_ui *ui)
 {
 	while (ui->paste_queue_pos < ui->paste_queue_count) {
@@ -1146,27 +1141,28 @@ static void paste(struct tf_ui *ui, const char *into)
 	clear_cut_done(ui);
 
 	const char *dest = *into ? into : ui->selected_dir;
-	char (*clip_paths)[PATH_MAX] = calloc(TF_CLIP_MAX_PATHS, sizeof(*clip_paths));
-	enum tf_clip_op clip_op = TF_CLIP_NONE;
-	size_t clip_count = 0;
-	bool from_clip = clip_paths &&
-		tf_clip_read_files(&clip_op, clip_paths, TF_CLIP_MAX_PATHS, &clip_count);
-
-	if (from_clip && clip_count > 0) {
-		ui->paste_queue = calloc(clip_count, sizeof(*ui->paste_queue));
-		if (ui->paste_queue) {
-			for (size_t i = 0; i < clip_count; i++)
-				ui->paste_queue[i] = strdup(clip_paths[i]);
+	if (!*ui->held && tf_clip_available()) {
+		char (*clip_paths)[PATH_MAX] = calloc(TF_CLIP_MAX_PATHS, sizeof(*clip_paths));
+		enum tf_clip_op clip_op = TF_CLIP_NONE;
+		size_t clip_count = 0;
+		if (!clip_paths) {
+			tf_ui_message(ui, "Cannot allocate paste queue", true);
+			return;
+		}
+		if (tf_clip_read_files(&clip_op, clip_paths, TF_CLIP_MAX_PATHS, &clip_count)) {
+			ui->paste_queue = clip_paths;
 			ui->paste_queue_count = clip_count;
-			ui->paste_queue_pos = 0;
-			ui->paste_queue_cut = (clip_op == TF_CLIP_CUT);
+			ui->paste_queue_cut = clip_op == TF_CLIP_CUT;
 			snprintf(ui->paste_queue_dest, sizeof ui->paste_queue_dest, "%s", dest);
+			paste_next_queued(ui);
+			return;
 		}
 		free(clip_paths);
-		paste_next_queued(ui);
-		return;
+		if (clip_op == TF_CLIP_INVALID) {
+			tf_ui_message(ui, "Invalid or oversized clipboard file list", true);
+			return;
+		}
 	}
-	free(clip_paths);
 
 	if (!*ui->held) {
 		tf_ui_message(ui, "Nothing to paste; copy or cut first", false);
@@ -1375,10 +1371,6 @@ static void finish_op(struct tf_ui *ui, const struct tf_op *op,
 			ui->held[0] = '\0';
 		if (ui->paste_queue_count > 0 && ui->paste_queue_cut) {
 			record_cut_done(ui, op->from);
-		} else {
-			const char *done_one[1] = { op->from };
-			tf_clip_notify_cut_done(done_one, 1);
-			tf_clip_clear();
 		}
 	}
 	if (result->status == TF_DONE)
@@ -1483,6 +1475,8 @@ static void answer(struct tf_ui *ui, bool yes)
 	if (ask == TF_ASK_REPLACE) {
 		ui->pending.replace = true;
 		begin(ui, &ui->pending);
+		if (ui->paste_queue_count && !busy(ui) && ui->ask == TF_ASK_NOTHING)
+			paste_next_queued(ui);
 	} else if (ask == TF_ASK_STOP) {
 		tf_job_cancel(&ui->job);
 	} else if (ask == TF_ASK_QUIT) {
@@ -1760,6 +1754,10 @@ void tf_ui_event(struct tf_ui *ui, const tam_tui_event_t *ev)
 		answer(ui, ev->yes);
 		break;
 	case TAM_TUI_EVENT_CANCEL:
+		if (ui->ask == TF_ASK_REPLACE) {
+			finish_paste_queue_cuts(ui);
+			clear_paste_queue(ui);
+		}
 		ui->prompt = TF_PROMPT_NONE;
 		ui->ask = TF_ASK_NOTHING;
 		ui->paste_into[0] = '\0';
