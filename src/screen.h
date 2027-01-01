@@ -23,6 +23,10 @@ struct tf_screen {
 	tam_tui_t *tui;
 	struct tf_pane panes[5];
 	tam_tui_list_t actions_list;
+	const tam_tui_actions_t *actions;
+	bool guide_open;
+	tam_tui_view_t guide;
+	size_t guide_count;
 	bool find_prompt_open;
 	char find_before[256];
 	/* Rendered preview lines for TUI */

@@ -265,6 +265,9 @@ bool tf_find_step(struct tf_find *f, size_t budget_entries)
 		if (!top->stream) {
 			DIR *dir = opendir(top->dir);
 			if (!dir) {
+				if (f->stack_count == 1)
+					snprintf(f->error, sizeof f->error,
+					         "Cannot search folder: %s", strerror(errno));
 				free(top->dir);
 				f->stack_count--;
 				used++;
@@ -277,6 +280,9 @@ bool tf_find_step(struct tf_find *f, size_t budget_entries)
 		errno = 0;
 		struct dirent *item = readdir(dir);
 		if (!item) {
+			if (errno && f->stack_count == 1)
+				snprintf(f->error, sizeof f->error,
+				         "Cannot read folder: %s", strerror(errno));
 			closedir(dir);
 			free(top->dir);
 			f->stack_count--;

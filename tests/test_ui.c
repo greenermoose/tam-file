@@ -197,7 +197,7 @@ int main(void)
 	check(strcmp(tf_tree_at(&ui.tree, 0)->path, "/") == 0);
 	check(strcmp(ui.selected_path, work) == 0);
 	check(tf_ui_selected_is_dir(&ui));
-	check(screen_has("Find:"));
+	check(screen_has("Regexp Off"));
 	check(screen_has("Matches"));
 	check(screen_has("Explorer"));
 	check(screen_has("History"));
@@ -276,6 +276,19 @@ int main(void)
 	check(strcmp(ui.find_root, work) == 0);
 	check(ui.find.count == 1);
 	check(strcmp(tf_find_get(&ui.find, 0)->path, cfile) == 0);
+	check(ui.explorer_locked);
+	tf_ui_left_hover(&ui, TF_SEC_EXPLORER, bidx);
+	check(strcmp(ui.selected_path, work) == 0);
+	tf_ui_left_hover(&ui, TF_SEC_MATCHES, 0);
+	check(strcmp(ui.selected_path, work) == 0);
+	tf_ui_left_click(&ui, TF_SEC_EXPLORER, bidx);
+	settle();
+	check(ui.explorer_locked && strcmp(ui.find_root, beta) == 0 && ui.find.count == 0);
+	tf_ui_left_click(&ui, TF_SEC_EXPLORER, bidx);
+	check(!ui.explorer_locked);
+	tf_ui_left_click(&ui, TF_SEC_EXPLORER, widx);
+	settle();
+	check(strcmp(ui.find_root, work) == 0 && ui.find.count == 1);
 	/* Regex toggle */
 	tf_ui_toggle_regex(&ui);
 	tf_ui_set_find(&ui, "\\.(md|c)$");
@@ -291,6 +304,15 @@ int main(void)
 	tf_ui_set_find(&ui, "");
 	settle();
 
+	tf_screen_event(&screen, &(tam_tui_event_t){ .type = TAM_TUI_EVENT_ACTION,
+	                                        .action = "guidance" });
+	settle();
+	check(screen_has("POSIX extended regular expressions"));
+	tf_screen_event(&screen, &(tam_tui_event_t){ .type = TAM_TUI_EVENT_ACTION,
+	                                        .action = "cancel" });
+	settle();
+	check(screen_has("Regexp Off"));
+
 	/* 6. Center column: hover = focus, single-click = select, double-click file = open */
 	tf_ui_left_click(&ui, TF_SEC_EXPLORER, widx);
 	settle();
@@ -302,6 +324,20 @@ int main(void)
 	settle();
 	check(strcmp(ui.selected_path, md) == 0);
 	check(strcmp(ui.history[0].path, md) == 0);
+	size_t file_index = tf_tree_index_of(&ui.tree, md);
+	check(file_index != SIZE_MAX);
+	tf_ui_left_click(&ui, TF_SEC_EXPLORER, file_index);
+	tf_ui_set_find(&ui, "README");
+	settle();
+	check(strcmp(ui.find_root, work) == 0 && ui.find.count == 1);
+	tf_ui_set_find(&ui, "");
+	open_count = 0;
+	tf_ui_panel_action(&ui, 0);
+	check(open_count == 1 && strcmp(opened_path, md) == 0);
+	tf_ui_focus_set(&ui, TF_FOCUS_ACTION);
+	ui.action_index = 0;
+	tf_ui_action_run(&ui, "open");
+	check(open_count == 2);
 	check(tf_ui_preview_format(&ui) == TAM_RENDER_FORMAT_MARKDOWN);
 	/* Raw / Rendered toggle */
 	tf_ui_set_render(&ui, true);

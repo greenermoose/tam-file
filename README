@@ -95,7 +95,7 @@ just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 BUILD AND TRY
 
 Prerequisites: a C17 compiler, POSIX libc, GNU Make, libtam 0.61.1 or later
-and tam-atom 0.6.34 or later. Opening files needs tam-open 0.3.3 or later,
+and tam-atom 0.6.38 or later. Opening files needs tam-open 0.3.3 or later,
 from tam-stem. From this repository:
 
   make
@@ -103,7 +103,7 @@ from tam-stem. From this repository:
   make sanitize
   build/tam-file --config-dir playpen
 
-Press g for the keys and q to quit. See ROADMAP.md for the milestone breakdown
+Press g for the guide and q to quit. See ROADMAP.md for the milestone breakdown
 from v0.1.0 to v1.0.0, arch/compositor.md for the PH01 layout, and
 ideas/yazi.md plus arch/yazi-evaluation.md for notes from Yazi.
 

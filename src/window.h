@@ -3,7 +3,7 @@
 #ifndef TAM_FILE_WINDOW_H
 #define TAM_FILE_WINDOW_H
 
-#include "ui.h"
+#include "words.h"
 
 #include <atom/bars.h>
 #include <atom/reader.h>
@@ -35,18 +35,16 @@ struct tf_window {
 
 	atom_widget *win, *header;
 	/* Persistent top Find surface */
-	atom_widget *find_entry, *regex_btn, *clear_btn, *find_note;
+	atom_widget *find_entry, *regex_btn, *clear_btn, *find_note, *find_scope;
 	bool syncing_find, regex_on, find_err_on;
 	/* Main 3-column split */
 	atom_widget *outer, *inner;
 	/* Left column: unified collapsible Matches, Explorer, History canvas */
-	atom_widget *left_list;
+	atom_widget *left_scroll, *left_list;
 	size_t left_total;
 	size_t left_cur;
-	size_t left_top;     /* first visible row */
-	int left_row_h;      /* device pixels per row */
-	int left_page;       /* rows wholly in view */
-	bool left_active;
+	bool left_active, left_locked, left_restore;
+	int left_restore_y, left_restore_h;
 	size_t left_counts[TF_SEC_COUNT];
 	unsigned left_open_mask;
 	char left_sel_path[PATH_MAX];
@@ -59,10 +57,11 @@ struct tf_window {
 	struct tf_win_rows center_rows;
 	atom_widget *reader;
 	/* Right column: Details + Actions */
-	atom_widget *details[9];
+	atom_widget *details[TF_DETAIL_COUNT], *detail_labels[TF_DETAIL_COUNT];
+	atom_widget *action_groups[TF_ACTIONS_MAX];
 	atom_widget *action_btns[TF_ACTIONS_MAX];
 	bool action_danger[TF_ACTIONS_MAX];
-	char action_ids[TF_ACTIONS_MAX][32];
+	char action_labels[TF_ACTIONS_MAX][128];
 	/* Bottom prompt overlay & status */
 	atom_widget *bar, *status;
 

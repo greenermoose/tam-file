@@ -112,6 +112,21 @@ int main(void)
 	check(f.error[0] == '\0');
 	check(f.count == 2);
 
+	check(tf_find_start(&f, root, "main", true, false) == 0);
+	drain(&f);
+	check(f.count == 1);
+	check(tf_find_start(&f, root, ".*main.*", true, false) == 0);
+	drain(&f);
+	check(f.count == 1);
+	check(tf_find_start(&f, root, "*main*", true, false) == -1);
+	check(f.error[0] != '\0');
+	check(tf_find_start(&f, root, "*main*", false, false) == 0);
+	drain(&f);
+	check(f.count == 0);
+	check(tf_find_start(&f, f3, "read", false, false) == 0);
+	drain(&f);
+	check(f.complete && f.error[0] != '\0' && f.count == 0);
+
 	/* Regex mode invalid reports error cleanly */
 	check(tf_find_start(&f, root, "[", true, false) == -1);
 	check(f.complete && f.error[0] != '\0');

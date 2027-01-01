@@ -118,7 +118,7 @@ static size_t left_row_for(struct tf_ui *ui, int sec, size_t idx)
 }
 
 static void left_metrics(struct tf_window *w, struct atom_font **out_f,
-                         struct atom_font **out_b, int *out_pad, int *out_rh)
+                         struct atom_font **out_b, int *out_pad)
 {
 	const struct atom_theme *t = atom_theme_get();
 	int fsz = atom_theme_metric(t, "rows", NULL, NULL, "font");
@@ -126,36 +126,41 @@ static void left_metrics(struct tf_window *w, struct atom_font **out_f,
 	struct atom_font *b = atom_widget_font(w->left_list, ATOM_FONT_SANS_BOLD, fsz);
 	int pad = atom_widget_px(w->left_list,
 	                         atom_theme_metric(t, "rows", NULL, NULL, "pad-x"));
-	int pady = atom_widget_px(w->left_list,
-	                          atom_theme_metric(t, "rows", NULL, NULL, "pad-y"));
-	int rh = (f ? f->line_h : atom_widget_px(w->left_list, 16)) + 2 * pady;
-	if (rh < 1)
-		rh = 1;
 	if (out_f) *out_f = f;
 	if (out_b) *out_b = b ? b : f;
 	if (out_pad) *out_pad = pad;
-	if (out_rh) *out_rh = rh;
 }
 
-static void left_clamp_scroll(struct tf_window *w)
+static int left_row_height(void)
 {
-	size_t total = w->left_total;
-	int page = w->left_page > 0 ? w->left_page : 1;
-	if (total <= (size_t)page)
-		w->left_top = 0;
-	else if (w->left_top + (size_t)page > total)
-		w->left_top = total - (size_t)page;
+	const struct atom_theme *t = atom_theme_get();
+	int font = atom_theme_metric(t, "rows", NULL, NULL, "font");
+	int pad = atom_theme_metric(t, "rows", NULL, NULL, "pad-y");
+	return font * 3 / 2 + 2 * pad;
 }
 
-static void left_reveal(struct tf_window *w, size_t row)
+static int left_row_y(atom_widget *canvas, size_t row)
 {
-	if (row == ATOM_ROWS_NONE || w->left_page <= 0)
-		return;
-	if (row < w->left_top)
-		w->left_top = row;
-	else if (row >= w->left_top + (size_t)w->left_page)
-		w->left_top = row - (size_t)w->left_page + 1;
-	left_clamp_scroll(w);
+	return atom_widget_px(canvas, (int)row * left_row_height());
+}
+
+static size_t left_index(atom_widget *canvas, int y)
+{
+	int scale = atom_widget_px(canvas, 120);
+	size_t index = (size_t)((int64_t)y * 120 / (scale * left_row_height()));
+	if (index > 0 && left_row_y(canvas, index) > y)
+		index--;
+	if (left_row_y(canvas, index + 1) <= y)
+		index++;
+	return index;
+}
+
+static void restore_left(void *data)
+{
+	struct tf_window *w = data;
+	if (!w->over && atom_focused(w->left_list))
+		atom_scroller_region_show(w->left_scroll, 0, w->left_restore_y,
+		                          1, w->left_restore_h);
 }
 
 static void left_draw(atom_widget *canvas, struct atom_surface *s,
@@ -171,14 +176,12 @@ static void left_draw(atom_widget *canvas, struct atom_surface *s,
 	struct tf_ui *ui = w->ui;
 	const struct atom_theme *t = atom_theme_get();
 	struct atom_font *f = NULL, *b = NULL;
-	int pad = 0, rh = 1;
-	left_metrics(w, &f, &b, &pad, &rh);
-	w->left_row_h = rh;
-	w->left_page = area.h / rh;
-	if (w->left_page < 1)
-		w->left_page = 1;
-	w->left_total = left_total_rows(ui);
-	left_clamp_scroll(w);
+	int pad = 0;
+	left_metrics(w, &f, &b, &pad);
+	if (w->left_restore) {
+		w->left_restore = false;
+		atom_loop_defer(atom_main_loop(), restore_left, w);
+	}
 
 	atom_color bg = atom_theme_color(t, "rows", NULL, NULL, "bg");
 	atom_color hdr_bg = atom_theme_color(t, "rows", NULL, NULL, "title-bg");
@@ -188,21 +191,20 @@ static void left_draw(atom_widget *canvas, struct atom_surface *s,
 	atom_color white_hdr = ATOM_RGB(255, 255, 255);
 	atom_draw_fill(s, area, bg);
 
-	int sb_w = atom_widget_px(canvas, 6);
-	bool need_sb = w->left_total > (size_t)w->left_page;
-	int content_w = need_sb && area.w > sb_w + 4 ? area.w - sb_w - 2 : area.w;
+	int content_w = area.w;
 	int mark_w = atom_widget_px(canvas, 3);
-
-	size_t max_rows = (size_t)((area.h + rh - 1) / rh);
-	for (size_t i = 0; i < max_rows; i++) {
-		size_t flat = w->left_top + i;
+	size_t first = left_index(canvas, s->clip.y - area.y);
+	size_t end = left_index(canvas, s->clip.y + s->clip.h - 1 - area.y);
+	for (size_t flat = first; flat <= end; flat++) {
 		if (flat >= w->left_total)
 			break;
 		int sec = 0;
 		size_t index = 0;
 		if (!left_map(ui, flat, &sec, &index))
 			break;
-		struct atom_rect r = { area.x, area.y + (int)i * rh, area.w, rh };
+		int y = left_row_y(canvas, flat);
+		int rh = left_row_y(canvas, flat + 1) - y;
+		struct atom_rect r = { area.x, area.y + y, area.w, rh };
 		if (index == SIZE_MAX) {
 			/* Section header: subtle band + bold white text */
 			atom_draw_fill(s, r, flat == w->left_cur ? sel_bg : hdr_bg);
@@ -250,8 +252,8 @@ static void left_draw(atom_widget *canvas, struct atom_surface *s,
 				tf_words_toggle(ui, n->expanded) : " ";
 			const char *slash = (n && n->kind == TF_ENTRY_DIRECTORY &&
 			                     !tf_is_top(n->path)) ? "/" : "";
-			snprintf(text, sizeof text, "  %s%s %s%s", indent, tog,
-			         safe, slash);
+			snprintf(text, sizeof text, "  %s%s %s%s%s", indent, tog,
+			         is_sel && ui->explorer_locked ? "[Locked] " : "", safe, slash);
 		} else if (sec == TF_SEC_MATCHES) {
 			const char *slash = (kind == TF_ENTRY_DIRECTORY &&
 			                     !tf_is_top(path)) ? "/" : "";
@@ -277,29 +279,13 @@ static void left_draw(atom_widget *canvas, struct atom_surface *s,
 		}
 	}
 
-	if (need_sb && area.h > 8) {
-		int th = (int)((double)area.h * (double)w->left_page /
-		               (double)w->left_total);
-		int min_th = atom_widget_px(canvas, 20);
-		if (th < min_th)
-			th = min_th;
-		if (th > area.h)
-			th = area.h;
-		size_t max_top = w->left_total - (size_t)w->left_page;
-		int ty = max_top ? (int)((double)(area.h - th) *
-		                         (double)w->left_top / (double)max_top) : 0;
-		struct atom_rect thumb = { area.x + area.w - sb_w - 1, area.y + ty,
-		                           sb_w, th };
-		atom_draw_rrect(s, thumb, sb_w / 2,
-		                atom_theme_color(t, "rows", NULL, NULL, "muted"));
-	}
 }
 
 static size_t left_row_at(struct tf_window *w, int local_y)
 {
-	if (local_y < 0 || w->left_row_h <= 0)
+	if (local_y < 0)
 		return ATOM_ROWS_NONE;
-	size_t flat = w->left_top + (size_t)(local_y / w->left_row_h);
+	size_t flat = left_index(w->left_list, local_y);
 	return flat < w->left_total ? flat : ATOM_ROWS_NONE;
 }
 
@@ -316,7 +302,7 @@ static bool left_on_chevron(struct tf_window *w, size_t flat, int local_x,
 		return false;
 	struct atom_font *f = NULL;
 	int pad = 0;
-	left_metrics(w, &f, NULL, &pad, NULL);
+	left_metrics(w, &f, NULL, &pad);
 	int depth = n->depth > 24 ? 24 : n->depth;
 	char prefix[64];
 	memset(prefix, ' ', (size_t)depth * 2 + 2);
@@ -357,18 +343,6 @@ static bool left_input(atom_widget *canvas, const struct atom_canvas_input *in,
 	struct tf_ui *ui = w->ui;
 	if (w->over)
 		return true;
-	if (in->type == ATOM_CANVAS_SCROLL && in->axis == ATOM_VERTICAL) {
-		int step = in->delta > 0 ? 3 : in->delta < 0 ? -3 : 0;
-		if (step < 0 && w->left_top < (size_t)(-step))
-			w->left_top = 0;
-		else if (step < 0)
-			w->left_top -= (size_t)(-step);
-		else
-			w->left_top += (size_t)step;
-		left_clamp_scroll(w);
-		atom_canvas_redraw(w->left_list);
-		return true;
-	}
 	if (in->type == ATOM_CANVAS_MOTION) {
 		if (!in->inside || atom_find_bar_is_open(w->bar))
 			return false;
@@ -397,7 +371,7 @@ static bool left_input(atom_widget *canvas, const struct atom_canvas_input *in,
 			return false;
 		if (in->button == ATOM_POINTER_RIGHT) {
 			if (idx != SIZE_MAX) {
-				tf_ui_left_click(ui, (enum tf_left_section)sec, idx);
+				tf_ui_left_context(ui, (enum tf_left_section)sec, idx);
 				w->menu_wanted = true;
 				atom_loop_defer(atom_main_loop(), open_wanted, w);
 				update(w, BY_POINTER);
@@ -510,15 +484,7 @@ static void row_hover(void *data, size_t row)
 	struct tf_window *w = r->window;
 	if (w->over || atom_find_bar_is_open(w->bar))
 		return;
-	if (r->kind == 0) {
-		int sec = 0;
-		size_t idx = 0;
-		if (!left_map(w->ui, row, &sec, &idx) || idx == SIZE_MAX)
-			return;
-		tf_ui_left_hover(w->ui, (enum tf_left_section)sec, idx);
-	} else {
-		tf_ui_center_hover(w->ui, row);
-	}
+	tf_ui_center_hover(w->ui, row);
 	update(w, BY_POINTER);
 }
 
@@ -532,20 +498,6 @@ static void row_press(void *data, size_t row, bool again)
 	if (atom_find_bar_is_open(w->bar)) {
 		atom_find_bar_close(w->bar);
 		tf_window_answer(w, NULL);
-	}
-	if (r->kind == 0) {
-		int sec = 0;
-		size_t idx = 0;
-		if (!left_map(ui, row, &sec, &idx))
-			return;
-		if (idx == SIZE_MAX) {
-			tf_ui_section_toggle(ui, (enum tf_left_section)sec);
-			tf_ui_focus_set(ui, (enum tf_focus)(TF_FOCUS_MATCHES + sec));
-		} else {
-			tf_ui_left_click(ui, (enum tf_left_section)sec, idx);
-		}
-		update(w, BY_POINTER);
-		return;
 	}
 	const struct tf_browser_entry *entry = tf_browser_get(&ui->center, row);
 	if (!entry) {
@@ -580,12 +532,14 @@ static bool row_key(void *data, const tam_key_event_t *key)
 	return tf_window_key(((struct tf_win_rows *)data)->window, key);
 }
 
-/* ---- Explorer chevron click hit-testing ----------------------------- */
+/* ---- Window button presses ------------------------------------------ */
 
 static bool on_button(atom_widget *hit, int x, int y,
                       enum atom_pointer_button button, void *data)
 {
 	struct tf_window *w = data;
+	if (hit == w->find_entry && button == ATOM_POINTER_LEFT && !w->over)
+		tf_ui_focus_set(w->ui, TF_FOCUS_FIND);
 	if (w->over || button != ATOM_POINTER_RIGHT)
 		return false;
 	if (hit == w->center_list) {
@@ -725,16 +679,22 @@ static void show_left_sections(struct tf_window *w, enum way way)
 			changed = true;
 		}
 	}
-	if (w->left_open_mask != mask ||
+	if (w->left_open_mask != mask || w->left_locked != ui->explorer_locked ||
 	    w->left_sel_sec != (int)ui->selected_section ||
 	    strcmp(w->left_sel_path, ui->selected_path) != 0) {
 		w->left_open_mask = mask;
+		w->left_locked = ui->explorer_locked;
 		w->left_sel_sec = (int)ui->selected_section;
 		snprintf(w->left_sel_path, sizeof w->left_sel_path, "%s",
 		         ui->selected_path);
 		changed = true;
 	}
-	w->left_total = left_total_rows(ui);
+	size_t total = left_total_rows(ui);
+	if (w->left_total != total) {
+		w->left_total = total;
+		atom_min_size(w->left_list, 120, (int)total * left_row_height());
+		changed = true;
+	}
 	bool left_active = (ui->focus >= TF_FOCUS_MATCHES &&
 	                    ui->focus <= TF_FOCUS_HISTORY);
 	int sec = left_active ? (int)(ui->focus - TF_FOCUS_MATCHES) :
@@ -748,10 +708,10 @@ static void show_left_sections(struct tf_window *w, enum way way)
 		w->left_active = left_active;
 		changed = true;
 	}
-	if (way == BY_KEY)
-		left_reveal(w, cur);
-	else
-		left_clamp_scroll(w);
+	if (way == BY_KEY && left_active && cur != ATOM_ROWS_NONE) {
+		int height = left_row_height();
+		atom_scroller_region_show(w->left_scroll, 0, (int)cur * height, 1, height);
+	}
 	if (changed)
 		atom_canvas_redraw(w->left_list);
 }
@@ -864,45 +824,37 @@ static void show_center(struct tf_window *w, enum way way)
 static void show_details_and_actions(struct tf_window *w)
 {
 	struct tf_ui *ui = w->ui;
-	const struct tf_preview *p = &ui->preview;
-	char name[NAME_MAX * 4], kind_line[160] = "", created_line[64] = "";
-	char updated_line[64] = "";
-	char created[32], updated[32], from[PATH_MAX + 32] = "", when[128] = "";
-	clean(name, sizeof name, tf_base_name(ui->selected_path));
-	snprintf(kind_line, sizeof kind_line, "%s%s%s",
-	         tf_words_kind(ui->selected_kind, ui->selected_broken),
-	         *p->about ? "  \xe2\x80\x94  " : "", p->about);
-	if (ui->preview_has_meta) {
-		tf_words_date(ui, ui->preview_btime, ui->preview_has_btime, true,
-		              created, sizeof created);
-		tf_words_date(ui, ui->preview_mtime, ui->preview_mtime != 0, true,
-		              updated, sizeof updated);
-		snprintf(created_line, sizeof created_line, "Created: %s", created);
-		snprintf(updated_line, sizeof updated_line, "Updated: %s", updated);
-	}
-	(void)tf_words_compost(ui, from, sizeof from, when, sizeof when);
-	const char *const texts[9] = {
-		name, kind_line, created_line, updated_line, p->access,
-		from, when, p->note, p->place
-	};
-	for (int i = 0; i < 9; i++) {
+	struct tf_details details;
+	tf_words_details(ui, &details);
+	for (int i = 0; i < TF_DETAIL_COUNT; i++) {
 		char text[PATH_MAX + 64];
-		tam_render_label(text, sizeof text, PATH_MAX, texts[i]);
+		tam_render_label(text, sizeof text, PATH_MAX, details.values[i]);
 		if (strcmp(atom_label_text_get(w->details[i]), text) != 0)
 			atom_label_text_set(w->details[i], text);
 		set_visible(w->details[i], *text != '\0');
+		set_visible(w->detail_labels[i], *text != '\0');
 	}
-	restyle(w->details[7], &w->bad_note, p->error, "danger");
+	restyle(w->details[TF_DETAIL_STATUS], &w->bad_note, ui->preview.error, "danger");
 
+	const char *previous_group = "";
 	for (size_t i = 0; i < TF_ACTIONS_MAX; i++) {
 		bool show = i < ui->action_count;
 		set_visible(w->action_btns[i], show);
-		if (!show)
+		if (!show) {
+			set_visible(w->action_groups[i], false);
 			continue;
+		}
 		const struct tf_ui_action_item *it = &ui->actions[i];
-		if (strcmp(w->action_ids[i], it->id) != 0) {
-			snprintf(w->action_ids[i], sizeof w->action_ids[i], "%s", it->id);
-			atom_button_text_set(w->action_btns[i], it->label);
+		const char *group = tf_action_group(it->id);
+		set_visible(w->action_groups[i], strcmp(group, previous_group) != 0);
+		if (strcmp(atom_label_text_get(w->action_groups[i]), group) != 0)
+			atom_label_text_set(w->action_groups[i], group);
+		previous_group = group;
+		char label[128];
+		tf_words_action(it, true, label, sizeof label);
+		if (strcmp(w->action_labels[i], label) != 0) {
+			snprintf(w->action_labels[i], sizeof w->action_labels[i], "%s", label);
+			atom_button_text_set(w->action_btns[i], label);
 		}
 		set_disabled(w->action_btns[i], !it->enabled);
 		restyle(w->action_btns[i], &w->action_danger[i], it->danger, "danger");
@@ -916,6 +868,16 @@ static void show_find(struct tf_window *w)
 		w->syncing_find = true;
 		(void)atom_entry_text_set(w->find_entry, ui->find_query);
 		w->syncing_find = false;
+	}
+	if (w->regex_on != ui->find_regex)
+		atom_button_text_set(w->regex_btn, ui->find_regex ? "Regexp On" : "Regexp Off");
+	char scope[PATH_MAX * 4 + 8];
+	const char *root = *ui->find_query ? ui->find_root : ui->selected_dir;
+	strcpy(scope, "In ");
+	tam_render_label(scope + 3, sizeof scope - 3, PATH_MAX, root);
+	if (strcmp(atom_label_text_get(w->find_scope), scope) != 0) {
+		atom_label_text_set(w->find_scope, scope);
+		atom_tooltip_set(w->find_scope, scope);
 	}
 	restyle(w->regex_btn, &w->regex_on, ui->find_regex, "accent");
 	set_visible(w->clear_btn, ui->find_query[0] != '\0');
@@ -991,7 +953,22 @@ static void show(struct tf_window *w, enum way way)
 	     (ui->focus == TF_FOCUS_ACTION && w->focus_act != ui->action_index))) {
 		w->focus_kind = (int)ui->focus;
 		w->focus_act = ui->action_index;
-		atom_focus(focus_widget_for(w));
+		atom_widget *target = focus_widget_for(w);
+		if (target == w->left_list && !atom_focused(target)) {
+			/* Focusing a canvas taller than the viewport reveals its start. */
+			struct atom_rect view = atom_geometry(w->left_scroll);
+			int scale = atom_widget_px(target, 120);
+			if (way == BY_KEY && w->left_cur != ATOM_ROWS_NONE) {
+				w->left_restore_y = (int)w->left_cur * left_row_height();
+				w->left_restore_h = left_row_height();
+			} else {
+				int offset = view.y - atom_geometry(target).y;
+				w->left_restore_y = offset > 0 ? offset * 120 / scale : 0;
+				w->left_restore_h = view.h * 120 / scale;
+			}
+			w->left_restore = true;
+		}
+		atom_focus(target);
 	}
 }
 
@@ -1082,7 +1059,7 @@ static void work_on(void *data)
 	int64_t until = tam_monotonic_ms() + WORK_MS;
 	while (!w->over && tf_ui_loading(w->ui) && tam_monotonic_ms() < until)
 		tf_ui_step(w->ui);
-	update(w, tf_ui_loading(w->ui) ? BY_POINTER : BY_KEY);
+	update(w, BY_POINTER);
 }
 
 static void update(struct tf_window *w, enum way way)
@@ -1091,7 +1068,10 @@ static void update(struct tf_window *w, enum way way)
 		finish(w, 0);
 	if (w->over)
 		return;
-	int page = w->left_page > 0 ? w->left_page : 10;
+	int height = left_row_y(w->left_list, 1);
+	int page = atom_geometry(w->left_scroll).h / height;
+	if (page < 1)
+		page = 1;
 	for (int i = 0; i < TF_SEC_COUNT; i++)
 		w->ui->sec_lists[i].page = page;
 	w->ui->center_list.page = atom_rows_page_get(w->center_list);
@@ -1189,9 +1169,42 @@ static void open_commands(struct tf_window *w, bool all)
 		tf_ui_message(w->ui, "Cannot open the commands", true);
 }
 
+static void close_guide(atom_widget *button, void *data)
+{
+	(void)button;
+	atom_dialog_close(data, false);
+}
+
 static void face_help(void *data)
 {
-	open_commands(data, true);
+	struct tf_window *w = data;
+	atom_widget *body = atom_dialog_add(w->win, 590, NULL, NULL);
+	if (!body)
+		return;
+	atom_style(atom_label_add(body, "tam-file Guide"), "heading");
+	atom_widget *scroll = atom_scroller_add(body);
+	atom_scroller_keyboard_set(scroll, true);
+	atom_expand(scroll, 1, 1);
+	atom_widget *content = atom_box_add(scroll, ATOM_VERTICAL);
+	for (int i = 0; i < TF_GUIDE_COUNT; i++) {
+		atom_widget *line = atom_label_add(content, tf_guide_lines[i]);
+		atom_label_wrap_set(line, true);
+		if (i == 0 || i == 4)
+			atom_style(line, "heading");
+	}
+	atom_style(atom_label_add(content, "Keyboard shortcuts"), "heading");
+	const tam_tui_action_t *list[COMMANDS_MAX];
+	size_t count = tam_tui_actions_list(w->actions, TF_VIEW, list, COMMANDS_MAX);
+	for (size_t i = 0; i < count; i++) {
+		char key[64], line[192];
+		if (tam_tui_actions_key(w->actions, TF_VIEW, list[i]->id, key, sizeof key)) {
+			snprintf(line, sizeof line, "%s  %s", key, list[i]->title);
+			atom_label_wrap_set(atom_label_add(content, line), true);
+		}
+	}
+	atom_widget *close = atom_button_add(body, "Close");
+	atom_on(close, ATOM_CLICKED, close_guide, body);
+	atom_dialog_open(body, scroll);
 }
 
 static void face_menu(void *data, bool all)
@@ -1296,7 +1309,6 @@ static bool key_filter(atom_widget *win, uint32_t code, unsigned mods,
                        const char *keysym, bool pressed, void *data)
 {
 	(void)win;
-	(void)keysym;
 	struct tf_window *w = data;
 	if (!pressed || w->over || atom_find_bar_is_open(w->bar))
 		return false;
@@ -1312,6 +1324,19 @@ static bool key_filter(atom_widget *win, uint32_t code, unsigned mods,
 		update(w, BY_KEY);
 		return true;
 	}
+	if (keysym && strcmp(keysym, "g") == 0 &&
+	    (mods == ATOM_MOD_CTRL || (mods == 0 && !atom_focused(w->find_entry))) &&
+	    !tam_tui_press_waiting(&w->press)) {
+		const tam_key_event_t key = {
+			.type = TAM_KEY_CHAR, .codepoint = 'g',
+			.mods = mods == ATOM_MOD_CTRL ? TAM_MOD_CTRL : 0
+		};
+		const char *action = tam_tui_actions_lookup(w->actions, TF_VIEW, &key);
+		if (action && strcmp(action, "guidance") == 0) {
+			tf_window_action(w, action);
+			return true;
+		}
+	}
 	if (code == ATOM_KEY_R && mods == ATOM_MOD_ALT) {
 		tf_ui_toggle_regex(w->ui);
 		update(w, BY_KEY);
@@ -1322,7 +1347,7 @@ static bool key_filter(atom_widget *win, uint32_t code, unsigned mods,
 		update(w, BY_KEY);
 		return true;
 	}
-	if (code == ATOM_KEY_ESC && w->ui->focus == TF_FOCUS_FIND &&
+	if (code == ATOM_KEY_ESC && atom_focused(w->find_entry) &&
 	    w->ui->find_query[0] != '\0') {
 		tf_ui_set_find(w->ui, "");
 		update(w, BY_KEY);
@@ -1346,6 +1371,8 @@ static void on_find_changed(atom_widget *entry, void *data)
 	struct tf_window *w = data;
 	if (w->over || w->syncing_find)
 		return;
+	if (atom_focused(entry))
+		tf_ui_focus_set(w->ui, TF_FOCUS_FIND);
 	tf_ui_set_find(w->ui, atom_entry_text_get(entry));
 	update(w, BY_KEY);
 }
@@ -1416,7 +1443,9 @@ static void on_action_click(atom_widget *btn, void *data)
 	if (idx < w->ui->action_count && w->ui->actions[idx].enabled) {
 		w->ui->focus = TF_FOCUS_ACTION;
 		w->ui->action_index = idx;
-		tf_window_action(w, w->ui->actions[idx].id);
+		w->ui->paste_into[0] = '\0';
+		tf_ui_panel_action(w->ui, idx);
+		update(w, BY_KEY);
 	}
 }
 
@@ -1510,9 +1539,6 @@ static atom_widget *plain_box(atom_widget *parent, enum atom_orient way)
 
 static bool build(struct tf_window *w)
 {
-	static const char *const dstyles[9] = {
-		"heading", "small", "small", "small", "small", "accent", "small", "", ""
-	};
 	const struct atom_find_bar_model bar = {
 		.changed = NULL, .done = bar_done, .data = w
 	};
@@ -1535,11 +1561,16 @@ static bool build(struct tf_window *w)
 	atom_style(w->find_entry, "search");
 	atom_entry_placeholder_set(w->find_entry, "Find files and folders...");
 	atom_expand(w->find_entry, 1, 0);
-	w->regex_btn = atom_button_add(find_row, ".*");
+	w->regex_btn = atom_button_add(find_row, "Regexp Off");
 	atom_tooltip_set(w->regex_btn, "Toggle regular expression search (Alt+R)");
-	w->clear_btn = atom_button_add(find_row, "\xc3\x97");
+	w->clear_btn = atom_button_add(find_row, "Clear");
 	atom_tooltip_set(w->clear_btn, "Clear find");
-	w->find_note = atom_label_add(find_row, "");
+	atom_widget *scope_row = atom_box_add(all, ATOM_HORIZONTAL);
+	atom_box_padding_set(scope_row, 6);
+	w->find_scope = atom_label_add(scope_row, "");
+	atom_expand(w->find_scope, 1, 0);
+	atom_style(w->find_scope, "small");
+	w->find_note = atom_label_add(scope_row, "");
 	atom_style(w->find_note, "small");
 	atom_separator_add(all);
 
@@ -1549,14 +1580,15 @@ static bool build(struct tf_window *w)
 	w->inner = atom_panes_add(atom_panes_second(w->outer), ATOM_HORIZONTAL);
 	atom_expand(w->inner, 1, 1);
 
-		/* c) Left column: unified Matches, Explorer, History canvas */
+	/* c) Left column: unified Matches, Explorer, History canvas */
 	atom_widget *left = atom_panes_first(w->outer);
 	atom_box_padding_set(left, 0);
 	atom_box_spacing_set(left, 0);
-	w->left_list = atom_canvas_add(left, left_draw, w);
+	w->left_scroll = atom_scroller_add(left);
+	atom_expand(w->left_scroll, 1, 1);
+	w->left_list = atom_canvas_add(w->left_scroll, left_draw, w);
 	atom_canvas_input_set(w->left_list, left_input, w);
 	atom_canvas_cursor_set(w->left_list, ATOM_CANVAS_CURSOR_DEFAULT);
-	atom_min_size(w->left_list, 120, 80);
 	atom_expand(w->left_list, 1, 1);
 
 	/* d) Center column: sortable folder OR raw/rendered file viewer */
@@ -1590,23 +1622,29 @@ static bool build(struct tf_window *w)
 	atom_widget *right = atom_panes_second(w->inner);
 	atom_box_padding_set(right, 8);
 	atom_box_spacing_set(right, 4);
-	atom_widget *about = atom_box_add(right, ATOM_VERTICAL);
-	atom_box_padding_set(about, 0);
-	atom_box_spacing_set(about, 2);
-	for (int i = 0; i < 9; i++) {
-		w->details[i] = atom_label_add(about, "");
-		atom_label_wrap_set(w->details[i], true);
-		atom_style(w->details[i], dstyles[i]);
-	}
-	atom_separator_add(right);
-	atom_widget *act_hdr = atom_label_add(right, "Actions");
-	atom_style(act_hdr, "heading");
 	atom_widget *act_scroll = atom_scroller_add(right);
 	atom_expand(act_scroll, 1, 1);
 	atom_widget *act_box = atom_box_add(act_scroll, ATOM_VERTICAL);
 	atom_box_padding_set(act_box, 0);
 	atom_box_spacing_set(act_box, 4);
+	atom_style(atom_label_add(act_box, "Details"), "heading");
+	atom_widget *about = atom_table_add(act_box, 2, TF_DETAIL_COUNT);
+	atom_table_spacing_set(about, 8, 2);
+	atom_table_column_expand_set(about, 1, 1);
+	for (int i = 0; i < TF_DETAIL_COUNT; i++) {
+		atom_widget *label = atom_table_cell_add(about, 0, (size_t)i, 1, 1);
+		atom_widget *value = atom_table_cell_add(about, 1, (size_t)i, 1, 1);
+		w->detail_labels[i] = atom_label_add(label, tf_detail_labels[i]);
+		atom_style(w->detail_labels[i], "small");
+		atom_align(w->detail_labels[i], ATOM_END, ATOM_START);
+		w->details[i] = atom_label_add(value, "");
+		atom_label_wrap_set(w->details[i], true);
+	}
+	atom_separator_add(act_box);
+	atom_style(atom_label_add(act_box, "Actions"), "heading");
 	for (size_t i = 0; i < TF_ACTIONS_MAX; i++) {
+		w->action_groups[i] = atom_label_add(act_box, "");
+		atom_style(w->action_groups[i], "small");
 		w->action_btns[i] = atom_button_add(act_box, "");
 		atom_data_set(w->action_btns[i], (void *)(uintptr_t)i);
 		atom_on(w->action_btns[i], ATOM_CLICKED, on_action_click, w);
@@ -1672,6 +1710,7 @@ void tf_window_close(struct tf_window *w)
 	atom_loop_timer_cancel(loop, w->later);
 	tam_loop_defer_cancel(loop, work_on, w);
 	tam_loop_defer_cancel(loop, after_layout, w);
+	tam_loop_defer_cancel(loop, restore_left, w);
 	tam_loop_defer_cancel(loop, open_wanted, w);
 	tam_watch_free(w->watch);
 	tam_render_buf_free(&w->rendered);

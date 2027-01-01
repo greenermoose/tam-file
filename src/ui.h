@@ -115,6 +115,7 @@ struct tf_ui {
 	bool sec_open[TF_SEC_COUNT];
 	tam_tui_list_t sec_lists[TF_SEC_COUNT];
 	enum tf_left_section selected_section;
+	bool explorer_locked;
 
 	/* Explorer tree rooted at "/" */
 	struct tf_tree tree;
@@ -122,7 +123,7 @@ struct tf_ui {
 	/* Find files & folders state */
 	struct tf_find find;
 	char find_query[256];
-	char find_root[PATH_MAX]; /* latched from selected_dir when search starts */
+	char find_root[PATH_MAX];
 	bool find_regex;
 
 	/* History (session-only, most recent first) */
@@ -210,6 +211,7 @@ bool tf_ui_left_info(struct tf_ui *ui, enum tf_left_section sec, size_t index,
                      enum tf_entry_kind *kind, bool *broken);
 void tf_ui_left_hover(struct tf_ui *ui, enum tf_left_section sec, size_t index);
 void tf_ui_left_click(struct tf_ui *ui, enum tf_left_section sec, size_t index);
+void tf_ui_left_context(struct tf_ui *ui, enum tf_left_section sec, size_t index);
 void tf_ui_explorer_toggle(struct tf_ui *ui, size_t index);
 
 /* Center column controls. */
@@ -222,6 +224,7 @@ enum tam_render_format tf_ui_preview_format(const struct tf_ui *ui);
 
 /* Action runner (from buttons, menu, or keybinds). */
 void tf_ui_action_run(struct tf_ui *ui, const char *id);
+void tf_ui_panel_action(struct tf_ui *ui, size_t index);
 
 /* Path helpers. */
 bool tf_is_top(const char *path);

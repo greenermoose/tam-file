@@ -66,8 +66,9 @@ static void sec_row(void *ctx, size_t index, tam_tui_row_t *out)
 			tf_words_toggle(ui, n->expanded) : " ";
 		const char *slash = (n && n->kind == TF_ENTRY_DIRECTORY &&
 		                     !tf_is_top(n->path)) ? "/" : "";
-		snprintf(p->cell, sizeof p->cell, "%s%s %s%s", indent, tog,
-		         label, slash);
+		snprintf(p->cell, sizeof p->cell, "%s%s %s%s%s", indent, tog,
+		         ui->explorer_locked && strcmp(path, ui->selected_path) == 0 ?
+		         "[Locked] " : "", label, slash);
 		out->cells[0] = p->cell;
 	} else {
 		const char *slash = (kind == TF_ENTRY_DIRECTORY &&
@@ -121,7 +122,7 @@ static void actions_row(void *ctx, size_t index, tam_tui_row_t *out)
 	if (index >= p->ui->action_count)
 		return;
 	const struct tf_ui_action_item *it = &p->ui->actions[index];
-	snprintf(p->cell, sizeof p->cell, "%s", it->label);
+	tf_words_action(it, tf_words_unicode(p->ui), p->cell, sizeof p->cell);
 	out->cells[0] = p->cell;
 	out->role = !it->enabled ? TAM_TUI_ROLE_DIM :
 	            it->danger ? TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_TEXT;
@@ -254,34 +255,31 @@ static int put_wrapped(struct tf_screen *s, tam_tui_rect_t area, int row,
 	return row;
 }
 
-static void draw_find_row(struct tf_screen *s, tam_tui_rect_t row_area)
+static void draw_find_row(struct tf_screen *s, tam_tui_rect_t area)
 {
 	struct tf_ui *ui = s->ui;
-	tam_tui_fill(s->tui, row_area, TAM_TUI_ROLE_STATUS);
-	char label[320];
-	snprintf(label, sizeof label, "Find: %s",
-	         *ui->find_query ? ui->find_query : "(type / or Ctrl+F)");
-	int find_role = ui->focus == TF_FOCUS_FIND ? TAM_TUI_ROLE_CURRENT :
-	                *ui->find_query ? TAM_TUI_ROLE_TEXT : TAM_TUI_ROLE_DIM;
-	int used = tam_tui_put(s->tui, row_area, 0, 1, label, TAM_TUI_NUL,
-	                       find_role);
-	static const tam_tui_button_t btns[2] = {
-		{ ".*", "toggle-regex" },
-		{ "Find", "find" }
+	tam_tui_fill(s->tui, area, TAM_TUI_ROLE_STATUS);
+	const tam_tui_button_t btns[] = {
+		{ ui->find_regex ? "Regexp On" : "Regexp Off", "toggle-regex" },
+		{ "Find", "find" },
+		{ "Clear", "clear-find" }
 	};
-	int bx = row_area.col + used + 2;
-	if (bx + 18 < row_area.col + row_area.cols) {
-		tam_tui_rect_t barea = { row_area.row, bx, 1, 18 };
-		(void)tam_tui_buttons(s->tui, barea, 1, btns, 2,
-		                      ui->find_regex ? 0 : SIZE_MAX);
-		char note[256];
-		tf_words_find(ui, note, sizeof note);
-		int nx = bx + 18 - row_area.col;
-		if (nx < row_area.cols)
-			tam_tui_put(s->tui, row_area, 0, nx, note, TAM_TUI_NUL,
-			            ui->find.error[0] ? TAM_TUI_ROLE_ERROR :
-			                                TAM_TUI_ROLE_DIM);
-	}
+	int used = tam_tui_buttons(s->tui, area, 0, btns, *ui->find_query ? 3 : 2,
+	                           ui->focus == TF_FOCUS_REGEX ? 0 : SIZE_MAX);
+	tam_tui_put(s->tui, area, 0, used + 1,
+	            *ui->find_query ? ui->find_query : "Find files and folders",
+	            TAM_TUI_NUL, ui->focus == TF_FOCUS_FIND ?
+	            TAM_TUI_ROLE_CURRENT : TAM_TUI_ROLE_TEXT);
+	char note[256], scope[PATH_MAX + 8];
+	tf_words_find(ui, note, sizeof note);
+	const char *root = *ui->find_query ? ui->find_root : ui->selected_dir;
+	snprintf(scope, sizeof scope, "In %s", root);
+	if (area.rows < 2)
+		return;
+	int scope_col = *note ? tam_tui_put(s->tui, area, 1, 1, note, TAM_TUI_NUL,
+	    ui->find.error[0] ? TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_TEXT) + 3 : 1;
+	if (scope_col < area.cols)
+		tam_tui_put(s->tui, area, 1, scope_col, scope, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
 }
 
 static void draw_left(struct tf_screen *s, tam_tui_rect_t area)
@@ -426,31 +424,26 @@ static void draw_center(struct tf_screen *s, tam_tui_rect_t area)
 static void draw_right(struct tf_screen *s, tam_tui_rect_t area)
 {
 	struct tf_ui *ui = s->ui;
-	struct tf_preview *p = &ui->preview;
 	if (area.cols <= 0 || area.rows <= 0)
 		return;
 	int row = 0;
-	tam_tui_put(s->tui, area, row++, 1, tf_base_name(ui->selected_path),
-	            TAM_TUI_NUL, TAM_TUI_ROLE_TITLE);
-	char kline[160];
-	snprintf(kline, sizeof kline, "%s%s%s",
-	         tf_words_kind(ui->selected_kind, ui->selected_broken),
-	         *p->about ? " - " : "", p->about);
-	row = put_wrapped(s, area, row, kline, TAM_TUI_ROLE_DIM);
-	if (*p->access)
-		row = put_wrapped(s, area, row, p->access, TAM_TUI_ROLE_DIM);
-	char from[PATH_MAX + 32], when[128];
-	if (tf_words_compost(ui, from, sizeof from, when, sizeof when)) {
-		row = put_wrapped(s, area, row, from, TAM_TUI_ROLE_ACCENT);
-		if (*when)
-			row = put_wrapped(s, area, row, when, TAM_TUI_ROLE_DIM);
+	tam_tui_put(s->tui, area, row++, 1, "Details", TAM_TUI_NUL, TAM_TUI_ROLE_TITLE);
+	struct tf_details details;
+	tf_words_details(ui, &details);
+	tam_tui_rect_t values = area;
+	values.col += 10;
+	values.cols -= 10;
+	values.rows = area.rows > 5 ? area.rows - 5 : area.rows;
+	for (int i = 0; i < TF_DETAIL_COUNT && row < values.rows; i++) {
+		if (!*details.values[i])
+			continue;
+		char label[12];
+		snprintf(label, sizeof label, "%10s", tf_detail_labels[i]);
+		tam_tui_put(s->tui, area, row, 0, label, TAM_TUI_NUL, TAM_TUI_ROLE_DIM);
+		row = put_wrapped(s, values, row, details.values[i],
+		                  i == TF_DETAIL_STATUS && ui->preview.error ? TAM_TUI_ROLE_ERROR :
+		                  TAM_TUI_ROLE_TEXT);
 	}
-	if (*p->note)
-		row = put_wrapped(s, area, row, p->note,
-		                  p->error ? TAM_TUI_ROLE_ERROR : TAM_TUI_ROLE_TEXT);
-	if (*p->place)
-		row = put_wrapped(s, area, row, p->place, TAM_TUI_ROLE_TEXT);
-
 	row++;
 	if (row >= area.rows)
 		return;
@@ -500,6 +493,61 @@ static void draw_status(struct tf_screen *s)
 	tam_tui_status(s->tui, &st);
 }
 
+struct guide_lines {
+	char text[160][192];
+	size_t count;
+};
+
+static size_t guide_count(void *data)
+{
+	return ((struct guide_lines *)data)->count;
+}
+
+static void guide_line(void *data, size_t index, tam_tui_line_t *out)
+{
+	out->text = ((struct guide_lines *)data)->text[index];
+	out->len = TAM_TUI_NUL;
+}
+
+static void guide_add(struct guide_lines *lines, const char *text, int width)
+{
+	size_t limit = width > 1 && width < 192 ? (size_t)width : 191;
+	while (*text && lines->count < sizeof lines->text / sizeof lines->text[0]) {
+		size_t len = strlen(text);
+		size_t count = len < limit ? len : limit;
+		for (size_t split = count; split > 0 && count < len; split--) {
+			if (text[split] == ' ') {
+				count = split;
+				break;
+			}
+		}
+		snprintf(lines->text[lines->count++], 192, "%.*s", (int)count, text);
+		text += count;
+		while (*text == ' ')
+			text++;
+	}
+}
+
+static void draw_guide(struct tf_screen *s, tam_tui_rect_t area)
+{
+	struct guide_lines lines = {0};
+	for (int i = 0; i < TF_GUIDE_COUNT; i++)
+		guide_add(&lines, tf_guide_lines[i], area.cols);
+	guide_add(&lines, "Keyboard shortcuts", area.cols);
+	const tam_tui_action_t *actions[64];
+	size_t count = tam_tui_actions_list(s->actions, TF_VIEW, actions, 64);
+	for (size_t i = 0; i < count; i++) {
+		char key[64], line[192];
+		if (tam_tui_actions_key(s->actions, TF_VIEW, actions[i]->id, key, sizeof key)) {
+			snprintf(line, sizeof line, "%s  %s", key, actions[i]->title);
+			guide_add(&lines, line, area.cols);
+		}
+	}
+	s->guide_count = lines.count;
+	const tam_tui_view_model_t model = { guide_count, guide_line, &lines };
+	tam_tui_view_draw(s->tui, area, &s->guide, &model);
+}
+
 int tf_screen_draw(struct tf_screen *s)
 {
 	struct tf_ui *ui = s->ui;
@@ -507,10 +555,17 @@ int tf_screen_draw(struct tf_screen *s)
 	tam_tui_frame_begin(s->tui);
 	(void)tam_tui_title(s->tui, "tam-file", ui->selected_path);
 	tam_tui_rect_t body = tam_tui_body(s->tui);
+	if (s->guide_open) {
+		draw_guide(s, body);
+		const tam_tui_status_t status = { .left = "Escape closes Guide" };
+		tam_tui_status(s->tui, &status);
+		return tam_tui_frame_end(s->tui);
+	}
 	if (body.rows > 1) {
-		tam_tui_rect_t find_row = { body.row, body.col, 1, body.cols };
-		tam_tui_rect_t main_body = { body.row + 1, body.col,
-		                             body.rows - 1, body.cols };
+		int find_rows = body.rows > 3 ? 2 : 1;
+		tam_tui_rect_t find_row = { body.row, body.col, find_rows, body.cols };
+		tam_tui_rect_t main_body = { body.row + find_rows, body.col,
+		                             body.rows - find_rows, body.cols };
 		draw_find_row(s, find_row);
 		const int *ratios = ui->cfg->ratios;
 		const tam_tui_pane_t sizes[3] = {
@@ -537,6 +592,16 @@ int tf_screen_draw(struct tf_screen *s)
 void tf_screen_event(struct tf_screen *s, const tam_tui_event_t *ev)
 {
 	struct tf_ui *ui = s->ui;
+	if (s->guide_open) {
+		if (ev->type == TAM_TUI_EVENT_ACTION) {
+			if (strcmp(ev->action, "cancel") == 0 ||
+			    strcmp(ev->action, "guidance") == 0)
+				s->guide_open = false;
+			else
+				(void)tam_tui_view_action(&s->guide, s->guide_count, ev->action);
+		}
+		return;
+	}
 	if (s->find_prompt_open) {
 		if (ev->type == TAM_TUI_EVENT_CHANGE) {
 			tf_ui_set_find(ui, ev->text ? ev->text : "");
@@ -558,6 +623,10 @@ void tf_screen_event(struct tf_screen *s, const tam_tui_event_t *ev)
 		}
 	}
 	if (ev->type == TAM_TUI_EVENT_ACTION) {
+		if (strcmp(ev->action, "clear-find") == 0) {
+			tf_ui_set_find(ui, "");
+			return;
+		}
 		if (strcmp(ev->action, "find") == 0) {
 			snprintf(s->find_before, sizeof s->find_before, "%s",
 			         ui->find_query);
@@ -597,7 +666,10 @@ void tf_screen_event(struct tf_screen *s, const tam_tui_event_t *ev)
 		for (int i = 0; i < TF_SEC_COUNT; i++) {
 			if (ev->target == &ui->sec_lists[i]) {
 				if (ev->index != SIZE_MAX) {
-					if (ev->type == TAM_TUI_EVENT_FOCUS)
+					if (ev->type == TAM_TUI_EVENT_FOCUS &&
+					    tam_tui_modal(s->tui) == TAM_TUI_MODAL_MENU)
+						tf_ui_left_context(ui, (enum tf_left_section)i, ev->index);
+					else if (ev->type == TAM_TUI_EVENT_FOCUS)
 						tf_ui_left_click(ui, (enum tf_left_section)i,
 						                 ev->index);
 					else
@@ -622,7 +694,7 @@ void tf_screen_event(struct tf_screen *s, const tam_tui_event_t *ev)
 			    ui->actions[ev->index].enabled) {
 				ui->action_index = ev->index;
 				if (ev->type == TAM_TUI_EVENT_FOCUS)
-					tf_ui_action_run(ui, ui->actions[ev->index].id);
+					tf_ui_panel_action(ui, ev->index);
 			}
 			return;
 		}
@@ -705,7 +777,8 @@ static int face_confirm(void *data, const char *question)
 static void face_help(void *data)
 {
 	struct tf_screen *s = data;
-	(void)tam_tui_help(s->tui);
+	s->guide_open = true;
+	s->guide = (tam_tui_view_t){0};
 }
 
 static void face_menu(void *data, bool all)
@@ -738,7 +811,7 @@ static bool face_open(void *data, const char *path, char *why, size_t cap)
 void tf_screen_open(struct tf_screen *s, struct tf_ui *ui, tam_tui_t *tui,
                     const tam_tui_actions_t *actions)
 {
-	*s = (struct tf_screen){ .ui = ui, .tui = tui };
+	*s = (struct tf_screen){ .ui = ui, .tui = tui, .actions = actions };
 	tam_render_buf_init(&s->rendered);
 	ui->face = (struct tf_face){
 		.prompt = face_prompt, .confirm = face_confirm,

@@ -97,7 +97,7 @@ void tf_words_date(const struct tf_ui *ui, time_t when, bool valid,
 void tf_words_find(const struct tf_ui *ui, char *out, size_t cap)
 {
 	if (!*ui->find_query) {
-		snprintf(out, cap, "in %s", tf_base_name(ui->selected_dir));
+		out[0] = '\0';
 		return;
 	}
 	if (*ui->find.error) {
@@ -155,9 +155,94 @@ bool tf_words_compost(const struct tf_ui *ui, char *from, size_t from_cap,
 	    !tf_trash_read_info(root, tf_base_name(ui->selected_path), &info,
 	                        NULL, 0))
 		return false;
-	snprintf(from, from_cap, "From: %s", info.path);
+	snprintf(from, from_cap, "%s", info.path);
 	when[0] = '\0';
 	if (*info.deleted)
-		snprintf(when, when_cap, "Composted: %s", info.deleted);
+		snprintf(when, when_cap, "%s", info.deleted);
 	return true;
+}
+
+const char *const tf_detail_labels[TF_DETAIL_COUNT] = {
+	"Name:", "Type:", "Size:", "Created:", "Updated:", "Access:",
+	"From:", "Composted:", "Status:", "Target:"
+};
+
+void tf_words_details(const struct tf_ui *ui, struct tf_details *d)
+{
+	const struct tf_preview *p = &ui->preview;
+	memset(d, 0, sizeof *d);
+	if (ui->preview_has_meta) {
+		if (ui->selected_kind == TF_ENTRY_FILE) {
+			const struct tf_browser_entry entry = {
+				.kind = TF_ENTRY_FILE, .size = ui->preview_size
+			};
+			tf_words_size(&entry, d->size, sizeof d->size);
+		}
+		tf_words_date(ui, ui->preview_btime, ui->preview_has_btime, true,
+		              d->created, sizeof d->created);
+		tf_words_date(ui, ui->preview_mtime, ui->preview_mtime != 0, true,
+		              d->updated, sizeof d->updated);
+	}
+	(void)tf_words_compost(ui, d->from, sizeof d->from, d->when, sizeof d->when);
+	const char *values[] = {
+		tf_base_name(ui->selected_path),
+		tf_words_kind(ui->selected_kind, ui->selected_broken),
+		d->size, d->created, d->updated, p->access, d->from, d->when, p->note, p->place
+	};
+	memcpy(d->values, values, sizeof values);
+}
+
+const char *const tf_guide_lines[TF_GUIDE_COUNT] = {
+	"Browse files and folders",
+	"Explorer shows the tree, the center shows contents, and Details and Actions apply to the selected item.",
+	"Click an Explorer row or press Enter to lock it. Repeat to release. Click a different row to lock that item.",
+	"In the window, hover over a scrollbar thumb to grab it. Click to keep scrolling without holding the button. Click again to release.",
+	"Find files and folders",
+	"Lock a folder and open Find with Ctrl+F or /. For a file, Find starts in its containing folder.",
+	"Find searches subfolders and ignores case. Use a slash in the query to match paths relative to the search folder.",
+	"Plain text matches part of the name. Click Regexp or use Alt+R for POSIX extended regular expressions.",
+	"filename matches anywhere. .*filename.* works too. *filename* is glob syntax and gives a regexp error.",
+	"Try \\.pdf$ for PDF names. Use Clear or Escape in the Find field to reset the search."
+};
+
+static const struct action_words {
+	const char *id, *group, *icon;
+} action_words[] = {
+	{ "open", "", "↗" },
+	{ "expand-folder", "", "▾" },
+	{ "collapse-folder", "", "▸" },
+	{ "new-folder", "Create", "+" },
+	{ "new-file", "Create", "+" },
+	{ "copy", "Clipboard", "⧉" },
+	{ "cut", "Clipboard", "✂" },
+	{ "paste", "Clipboard", "↓" },
+	{ "copy-path", "Clipboard", "⧉" },
+	{ "rename", "Manage", "✎" },
+	{ "update", "Manage", "↻" },
+	{ "undo", "Manage", "↶" },
+	{ "delete", "Manage", "×" }
+};
+
+static const struct action_words *action_word(const char *id)
+{
+	for (size_t i = 0; i < sizeof action_words / sizeof *action_words; i++)
+		if (strcmp(action_words[i].id, id) == 0)
+			return &action_words[i];
+	return NULL;
+}
+
+const char *tf_action_group(const char *id)
+{
+	const struct action_words *words = action_word(id);
+	return words ? words->group : "";
+}
+
+void tf_words_action(const struct tf_ui_action_item *action, bool unicode,
+                     char *out, size_t cap)
+{
+	const struct action_words *words = action_word(action->id);
+	if (unicode && words)
+		snprintf(out, cap, "%s  %s", words->icon, action->label);
+	else
+		snprintf(out, cap, "%s", action->label);
 }

@@ -78,6 +78,8 @@ static void tap_key(atom_widget *root, uint32_t code, bool shift)
 
 static void click_widget(atom_widget *root, atom_widget *w)
 {
+	atom_focus(w);
+	pump(root);
 	struct atom_rect r = atom_geometry(w);
 	double cx = r.x + r.w / 2.0;
 	double cy = r.y + r.h / 2.0;
@@ -93,6 +95,39 @@ static int find_action_idx(const struct tf_ui *ui, const char *id)
 		if (strcmp(ui->actions[i].id, id) == 0)
 			return (int)i;
 	return -1;
+}
+
+static void test_scrollbar(struct tf_window *w, unsigned scale)
+{
+	atom_widget *root = w->win;
+	atom_scroller_region_show(w->left_scroll, 0, 0, 1, 1);
+	pump(root);
+	struct atom_rect view = atom_geometry(w->left_scroll);
+	struct atom_rect content = atom_geometry(w->left_list);
+	check(content.h > view.h);
+	double x = (view.x + view.w) * 120.0 / scale - 2;
+	double y = view.y * 120.0 / scale + 4;
+	char path[PATH_MAX];
+	snprintf(path, sizeof path, "%s", w->ui->selected_path);
+	atom__test_pointer(root, x, y);
+	atom__test_pointer(root, x, y + 22);
+	pump(root);
+	check(atom_geometry(w->left_list).y < content.y);
+	atom__test_button_n(root, ATOM_POINTER_LEFT, true);
+	atom__test_button_n(root, ATOM_POINTER_LEFT, false);
+	int before = atom_geometry(w->left_list).y;
+	atom__test_pointer(root, x - 25, y + 60);
+	pump(root);
+	int locked = atom_geometry(w->left_list).y;
+	check(locked < before);
+	atom__test_button_n(root, ATOM_POINTER_LEFT, true);
+	atom__test_button_n(root, ATOM_POINTER_LEFT, false);
+	pump(root);
+	check(w->ui->explorer_locked && strcmp(path, w->ui->selected_path) == 0);
+	atom__test_pointer(root, x - 30, y + 80);
+	pump(root);
+	check(atom_geometry(w->left_list).y == locked);
+	check(strcmp(path, w->ui->selected_path) == 0);
 }
 
 int main(void)
@@ -137,6 +172,10 @@ int main(void)
 	check(atom_visible_get(w.center_list));
 	check(!atom_visible_get(w.reader));
 	check(strcmp(ui.selected_path, work) == 0);
+	struct atom_rect name_label = atom_geometry(w.detail_labels[0]);
+	struct atom_rect type_label = atom_geometry(w.detail_labels[1]);
+	check(name_label.x + name_label.w == type_label.x + type_label.w);
+	check(atom_geometry(w.details[0]).x == atom_geometry(w.details[1]).x);
 
 	/* 2. Tab and Shift+Tab exact ring */
 	tf_ui_focus_set(&ui, TF_FOCUS_FIND);
@@ -164,6 +203,8 @@ int main(void)
 	check(ui.focus == TF_FOCUS_ACTION);
 
 	/* 3. Find bar + regex button */
+	click_widget(awin, w.find_entry);
+	check(ui.focus == TF_FOCUS_FIND);
 	(void)atom_entry_text_set(w.find_entry, "notes");
 	atom_emit(w.find_entry, ATOM_CHANGED);
 	pump(awin);
@@ -171,6 +212,18 @@ int main(void)
 	check(atom_visible_get(w.left_list));
 	click_widget(awin, w.regex_btn);
 	check(ui.find_regex);
+	click_widget(awin, w.find_entry);
+	atom__test_key(awin, ATOM_KEY_LEFTCTRL, true);
+	tap_key(awin, ATOM_KEY_G, false);
+	atom__test_key(awin, ATOM_KEY_LEFTCTRL, false);
+	check(!atom_focused(w.find_entry));
+	tap_key(awin, ATOM_KEY_ESC, false);
+	check(atom_focused(w.find_entry) && strcmp(ui.find_query, "notes") == 0);
+	atom_focus(w.regex_btn);
+	tap_key(awin, ATOM_KEY_G, false);
+	check(!atom_focused(w.regex_btn));
+	tap_key(awin, ATOM_KEY_ESC, false);
+	check(atom_focused(w.regex_btn));
 	click_widget(awin, w.clear_btn);
 	check(ui.find_query[0] == '\0');
 	check(ui.find.count == 0);
@@ -242,6 +295,33 @@ int main(void)
 
 	tf_window_close(&w);
 	tf_ui_close(&ui);
+
+	for (int i = 0; i < 90; i++) {
+		char file[PATH_MAX + 32];
+		snprintf(file, sizeof file, "%s/scroll-%03d", work, i);
+		mk_file(file, "");
+	}
+	for (unsigned scale = 120; scale <= 180; scale += 60) {
+		awin = atom_win_offscreen(1280, 780, scale);
+		check(awin != NULL);
+		actions = tf_actions_new(&cfg, false, err, sizeof err);
+		check(actions != NULL);
+		tf_ui_init(&ui, &cfg, work);
+		check(tf_window_open(&w, awin, &ui, actions) == 0);
+		size_t index = tf_tree_index_of(&ui.tree, work);
+		check(index != SIZE_MAX);
+		tf_ui_left_click(&ui, TF_SEC_EXPLORER, index);
+		struct tf_tree_node *node = tf_tree_at(&ui.tree, index);
+		if (!node->expanded)
+			tf_ui_explorer_toggle(&ui, index);
+		while (tf_ui_loading(&ui))
+			tf_ui_step(&ui);
+		tf_window_action(&w, "update");
+		pump(awin);
+		test_scrollbar(&w, scale);
+		tf_window_close(&w);
+		tf_ui_close(&ui);
+	}
 	tf_config_free(&cfg);
 	atom_shutdown();
 	rm_rf(root_dir);

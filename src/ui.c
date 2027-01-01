@@ -213,50 +213,27 @@ static void rebuild_actions(struct tf_ui *ui)
 			push_action(ui, "open", "Reveal in Explorer", true,
 			            false);
 		}
-		push_action(ui, "new-folder", "New Folder", true, false);
-		push_action(ui, "new-file", "New File", true, false);
-		if (!is_root) {
-			push_action(ui, "copy", "Copy", true, false);
-			push_action(ui, "cut", "Cut", true, false);
-		}
-		push_action(ui, "paste", "Paste", has_held, false);
-		if (!is_root) {
-			push_action(ui, "rename", "Rename", true, false);
-			push_action(ui, "delete", "Move to Compost", true, true);
-		}
-		if (in_compost || *ui->last_trashed)
-			push_action(ui, "undo", "Restore from Compost", true,
-			            false);
-		push_action(ui, "copy-path", "Copy Path", true, false);
-		push_action(ui, "update", "Refresh", true, false);
 	} else if (is_file) {
 		push_action(ui, "open", "Open", true, false);
-		push_action(ui, "new-folder", "New Folder", true, false);
-		push_action(ui, "new-file", "New File", true, false);
-		push_action(ui, "copy", "Copy", true, false);
-		push_action(ui, "cut", "Cut", true, false);
-		push_action(ui, "paste", "Paste", has_held, false);
-		push_action(ui, "rename", "Rename", true, false);
-		push_action(ui, "delete", "Move to Compost", true, true);
-		if (in_compost || *ui->last_trashed)
-			push_action(ui, "undo", "Restore from Compost", true,
-			            false);
-		push_action(ui, "copy-path", "Copy Path", true, false);
-	} else {
-		if (is_link && !ui->selected_broken)
-			push_action(ui, "open", "Follow Link", true, false);
-		push_action(ui, "new-folder", "New Folder", true, false);
-		push_action(ui, "new-file", "New File", true, false);
-		push_action(ui, "copy", "Copy", true, false);
-		push_action(ui, "cut", "Cut", true, false);
-		push_action(ui, "paste", "Paste", has_held, false);
-		push_action(ui, "rename", "Rename", true, false);
-		push_action(ui, "delete", "Move to Compost", true, true);
-		if (in_compost || *ui->last_trashed)
-			push_action(ui, "undo", "Restore from Compost", true,
-			            false);
-		push_action(ui, "copy-path", "Copy Path", true, false);
+	} else if (is_link && !ui->selected_broken) {
+		push_action(ui, "open", "Follow Link", true, false);
 	}
+	push_action(ui, "new-folder", "New Folder", true, false);
+	push_action(ui, "new-file", "New File", true, false);
+	if (!is_root) {
+		push_action(ui, "copy", "Copy", true, false);
+		push_action(ui, "cut", "Cut", true, false);
+	}
+	push_action(ui, "paste", "Paste", has_held, false);
+	push_action(ui, "copy-path", "Copy Path", true, false);
+	if (!is_root)
+		push_action(ui, "rename", "Rename", true, false);
+	if (is_dir)
+		push_action(ui, "update", "Refresh", true, false);
+	if (in_compost || *ui->last_trashed)
+		push_action(ui, "undo", "Restore from Compost", true, false);
+	if (!is_root)
+		push_action(ui, "delete", "Move to Compost", true, true);
 	if (ui->action_index >= ui->action_count)
 		ui->action_index = ui->action_count ? ui->action_count - 1 : 0;
 	if (ui->focus == TF_FOCUS_ACTION &&
@@ -386,7 +363,10 @@ static void apply_selection(struct tf_ui *ui, const char *path,
 
 	bool changed = strcmp(ui->selected_path, path) != 0 ||
 	               ui->selected_kind != kind;
-	snprintf(ui->selected_path, sizeof ui->selected_path, "%s", path);
+	if (changed || sec != TF_SEC_EXPLORER)
+		ui->explorer_locked = false;
+	if (path != ui->selected_path)
+		snprintf(ui->selected_path, sizeof ui->selected_path, "%s", path);
 	ui->selected_kind = kind;
 	ui->selected_broken = broken;
 	ui->selected_section = sec;
@@ -568,6 +548,7 @@ static void restart_find(struct tf_ui *ui, bool relatch_root)
 {
 	if (!*ui->find_query) {
 		tf_find_clear(&ui->find);
+		ui->find_root[0] = '\0';
 		ui->sec_lists[TF_SEC_MATCHES].current = 0;
 		ui->sec_lists[TF_SEC_MATCHES].top = 0;
 		return;
@@ -614,12 +595,15 @@ void tf_ui_left_hover(struct tf_ui *ui, enum tf_left_section sec, size_t index)
 	bool broken = false;
 	if (!tf_ui_left_info(ui, sec, index, &path, NULL, &kind, &broken))
 		return;
+	if (ui->explorer_locked)
+		return;
 	ui->sec_lists[sec].current = index;
 	ui->focus = (enum tf_focus)(TF_FOCUS_MATCHES + (int)sec);
 	apply_selection(ui, path, kind, broken, sec, false);
 }
 
-void tf_ui_left_click(struct tf_ui *ui, enum tf_left_section sec, size_t index)
+static void left_choose(struct tf_ui *ui, enum tf_left_section sec,
+                        size_t index, bool toggle_lock)
 {
 	const char *path = NULL;
 	enum tf_entry_kind kind = TF_ENTRY_OTHER;
@@ -628,7 +612,23 @@ void tf_ui_left_click(struct tf_ui *ui, enum tf_left_section sec, size_t index)
 		return;
 	ui->sec_lists[sec].current = index;
 	ui->focus = (enum tf_focus)(TF_FOCUS_MATCHES + (int)sec);
+	bool lock = !ui->explorer_locked || strcmp(ui->selected_path, path) != 0;
 	apply_selection(ui, path, kind, broken, sec, true);
+	if (sec == TF_SEC_EXPLORER && toggle_lock) {
+		ui->explorer_locked = lock;
+		if (*ui->find_query && strcmp(ui->find_root, ui->selected_dir) != 0)
+			restart_find(ui, true);
+	}
+}
+
+void tf_ui_left_click(struct tf_ui *ui, enum tf_left_section sec, size_t index)
+{
+	left_choose(ui, sec, index, true);
+}
+
+void tf_ui_left_context(struct tf_ui *ui, enum tf_left_section sec, size_t index)
+{
+	left_choose(ui, sec, index, false);
 }
 
 void tf_ui_explorer_toggle(struct tf_ui *ui, size_t index)
@@ -680,12 +680,15 @@ static void explorer_right(struct tf_ui *ui)
 	if (n->loading)
 		(void)tf_tree_step(&ui->tree, FIRST_READ);
 	if (n->child_count > 0) {
+		ui->explorer_locked = false;
 		tf_ui_left_hover(ui, TF_SEC_EXPLORER, idx + 1);
 		return;
 	}
 	size_t next = tf_tree_next_folder(&ui->tree, idx);
-	if (next != SIZE_MAX)
+	if (next != SIZE_MAX) {
+		ui->explorer_locked = false;
 		tf_ui_left_hover(ui, TF_SEC_EXPLORER, next);
+	}
 }
 
 static void explorer_left(struct tf_ui *ui)
@@ -705,14 +708,18 @@ static void explorer_left(struct tf_ui *ui)
 			return;
 		}
 		size_t prev = tf_tree_prev_folder(&ui->tree, idx);
-		if (prev != SIZE_MAX)
+		if (prev != SIZE_MAX) {
+			ui->explorer_locked = false;
 			tf_ui_left_hover(ui, TF_SEC_EXPLORER, prev);
+		}
 		return;
 	}
 	if (n->parent) {
 		size_t pidx = tf_tree_index_of(&ui->tree, n->parent->path);
-		if (pidx != SIZE_MAX)
+		if (pidx != SIZE_MAX) {
+			ui->explorer_locked = false;
 			tf_ui_left_hover(ui, TF_SEC_EXPLORER, pidx);
+		}
 	}
 }
 
@@ -822,6 +829,8 @@ static void refresh_all(struct tf_ui *ui)
 		tf_parent_of(sel, dir);
 		snprintf(sel, sizeof sel, "%s", dir);
 	}
+	if (strcmp(sel, ui->selected_path) != 0)
+		ui->explorer_locked = false;
 	tf_tree_refresh(&ui->tree);
 	size_t idx = tf_tree_reveal(&ui->tree, sel);
 	if (idx != SIZE_MAX)
@@ -1484,6 +1493,36 @@ static void answer(struct tf_ui *ui, bool yes)
 	}
 }
 
+static void activate_selected(struct tf_ui *ui)
+{
+	if (ui->selected_kind == TF_ENTRY_FILE) {
+		open_file(ui, ui->selected_path);
+	} else if (ui->selected_kind == TF_ENTRY_SYMLINK) {
+		char real[PATH_MAX];
+		struct stat st;
+		if (!realpath(ui->selected_path, real) || stat(real, &st) != 0) {
+			tf_ui_message(ui, "Broken symlink", true);
+			return;
+		}
+		if (S_ISDIR(st.st_mode))
+			(void)select_path_in_tree(ui, real, true);
+		else
+			open_file(ui, real);
+	} else if (ui->selected_kind == TF_ENTRY_DIRECTORY) {
+		(void)select_path_in_tree(ui, ui->selected_path, true);
+	}
+}
+
+void tf_ui_panel_action(struct tf_ui *ui, size_t index)
+{
+	if (index >= ui->action_count || !ui->actions[index].enabled)
+		return;
+	if (strcmp(ui->actions[index].id, "open") == 0)
+		activate_selected(ui);
+	else
+		tf_ui_action_run(ui, ui->actions[index].id);
+}
+
 static void open_selected(struct tf_ui *ui)
 {
 	if (ui->focus == TF_FOCUS_MATCHES || ui->focus == TF_FOCUS_HISTORY) {
@@ -1504,22 +1543,7 @@ static void open_selected(struct tf_ui *ui)
 		tf_ui_center_click(ui, ui->center_list.current, true);
 		return;
 	}
-	if (ui->selected_kind == TF_ENTRY_FILE) {
-		open_file(ui, ui->selected_path);
-	} else if (ui->selected_kind == TF_ENTRY_SYMLINK) {
-		char real[PATH_MAX];
-		struct stat st;
-		if (!realpath(ui->selected_path, real) || stat(real, &st) != 0) {
-			tf_ui_message(ui, "Broken symlink", true);
-			return;
-		}
-		if (S_ISDIR(st.st_mode))
-			(void)select_path_in_tree(ui, real, true);
-		else
-			open_file(ui, real);
-	} else if (ui->selected_kind == TF_ENTRY_DIRECTORY) {
-		(void)select_path_in_tree(ui, ui->selected_path, true);
-	}
+	activate_selected(ui);
 }
 
 static void apply_sort(struct tf_ui *ui, enum tf_sort_mode mode,
@@ -1613,9 +1637,8 @@ static void act(struct tf_ui *ui, const tam_tui_event_t *ev)
 		if (ui->focus == TF_FOCUS_REGEX)
 			tf_ui_toggle_regex(ui);
 		else if (ui->focus == TF_FOCUS_ACTION &&
-		         ui->action_index < ui->action_count &&
-		         ui->actions[ui->action_index].enabled)
-			tf_ui_action_run(ui, ui->actions[ui->action_index].id);
+		         ui->action_index < ui->action_count)
+			tf_ui_panel_action(ui, ui->action_index);
 		else
 			open_selected(ui);
 	} else if (strcmp(id, "expand-folder") == 0) {

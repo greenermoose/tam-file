@@ -55,7 +55,7 @@ LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
 # tam-atom draws the window; its document view uses libtam-render's tables.
 # ATOM_PREFIX is where it is installed, when that is not where pkg-config says.
-ATOM_MIN = 0.6.35
+ATOM_MIN = 0.6.38
 ATOM_PREFIX ?= $(shell $(PKG_CONFIG) --variable=prefix tam-atom 2>/dev/null)
 ifeq ($(shell $(PKG_CONFIG) --atleast-version=$(ATOM_MIN) $(ATOM_PREFIX)/lib/pkgconfig/tam-atom.pc 2>/dev/null && echo yes),)
 $(error tam-file needs tam-atom $(ATOM_MIN) or later; install it, or set ATOM_PREFIX to where it is)

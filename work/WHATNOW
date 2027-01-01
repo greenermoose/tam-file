@@ -3,10 +3,15 @@ WHATNOW
 What tam-file is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-31, with W34
+Updated: 2027-01-01, with W35
 
 
 STATE
+
+  0.4.5 on dev (W35). Explorer clicks lock the selection, and Find
+  shows its root and reruns when an Explorer click changes that root.
+  Shared scrollbars, a regexp guide, aligned Details and grouped Actions
+  are ready for a Develop trial. Needs tam-atom 0.6.38 or later.
 
   0.4.4 on dev (W34). File paste checks the entire clipboard list and
   clears only a matching completed cut. Local copy and cut still work

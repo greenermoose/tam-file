@@ -1,0 +1,37 @@
+W35 EXPLORER AND FIND
+
+Date: 2027-01-01
+AI harness: Codex 0.180.0
+AI model: gpt-6.2-sol
+Commits: This commit
+
+GUIDANCE
+
+  Fred (excerpt): "Improve the UI/UX of tam-file. Investigate possible
+  bugs with how find files works. Provide a clear toggle for regexp
+  search mode. Provide a brief overview and instructions as part of the
+  guide (what appears when you press 'g')."
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Use the shared scrollbar for the left column. Click Explorer rows
+    to lock a path and keep it selected on hover.
+  - Show the recursive Find root and regexp state. Retarget a running
+    query on an Explorer click. Report a root that cannot be opened.
+  - Add Find instructions to the guide in the window and terminal.
+    Align Details and group Actions with icons in the window.
+  - Fix recursive dispatch of Open when it has Actions focus.
+  - Test scrollbar interaction offscreen at 100% and 150% scale.
+  - Full test and sanitizer suites passed, including headless Wayland.
+
+FAILED
+
+  - LeakSanitizer could not inspect processes inside the sandbox.
+    The rerun used the same checks outside the sandbox.
+
+HANDOFF
+
+  Try locking an Explorer folder and changing Find scope with an active
+  query. The new window uses the scrollbar from tam-atom 0.6.38.
