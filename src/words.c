@@ -193,18 +193,16 @@ void tf_words_details(const struct tf_ui *ui, struct tf_details *d)
 	memcpy(d->values, values, sizeof values);
 }
 
-const char *const tf_guide_lines[TF_GUIDE_COUNT] = {
-	"Browse files and folders",
-	"Explorer shows the tree, the center shows contents, and Details and Actions apply to the selected item.",
-	"Click an Explorer row or press Enter to lock it. Repeat to release. Click a different row to lock that item.",
-	"In the window, hover over a scrollbar thumb to grab it. Click to keep scrolling without holding the button. Click again to release.",
-	"Find files and folders",
-	"Lock a folder and open Find with Ctrl+F or /. For a file, Find starts in its containing folder.",
-	"Find searches subfolders and ignores case. Use a slash in the query to match paths relative to the search folder.",
-	"Plain text matches part of the name. Click Regexp or use Alt+R for POSIX extended regular expressions.",
-	"filename matches anywhere. .*filename.* works too. *filename* is glob syntax and gives a regexp error.",
-	"Try \\.pdf$ for PDF names. Use Clear or Escape in the Find field to reset the search."
-};
+const char tf_guide_intro[] =
+	"Explorer shows the tree, the center shows contents, and Details and Actions apply to the selected item.\n"
+	"Click an Explorer row or press Enter to lock it. Repeat to release. Click a different row to lock that item.\n"
+	"In the window, hover over a scrollbar thumb to grab it. Click to keep scrolling without holding the button. Click again to release.\n"
+	"Find files and folders\n"
+	"Lock a folder and open Find with Ctrl+F or /. For a file, Find starts in its containing folder.\n"
+	"Find searches subfolders and ignores case. Use a slash in the query to match paths relative to the search folder.\n"
+	"Plain text matches part of the name. Click Regexp or use Alt+R for POSIX extended regular expressions.\n"
+	"filename matches anywhere. .*filename.* works too. *filename* is glob syntax and gives a regexp error.\n"
+	"Try \\.pdf$ for PDF names. Use Clear or Escape in the Find field to reset the search.";
 
 static const struct action_words {
 	const char *id, *group, *icon;

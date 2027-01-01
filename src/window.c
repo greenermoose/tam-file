@@ -1044,42 +1044,13 @@ static void open_commands(struct tf_window *w, bool all)
 		tf_ui_message(w->ui, "Cannot open the commands", true);
 }
 
-static void close_guide(atom_widget *button, void *data)
-{
-	(void)button;
-	atom_dialog_close(data, false);
-}
-
 static void face_help(void *data)
 {
 	struct tf_window *w = data;
-	atom_widget *body = atom_dialog_add(w->win, 590, NULL, NULL);
-	if (!body)
-		return;
-	atom_style(atom_label_add(body, "tam-file Guide"), "heading");
-	atom_widget *scroll = atom_scroller_add(body);
-	atom_scroller_keyboard_set(scroll, true);
-	atom_expand(scroll, 1, 1);
-	atom_widget *content = atom_box_add(scroll, ATOM_VERTICAL);
-	for (int i = 0; i < TF_GUIDE_COUNT; i++) {
-		atom_widget *line = atom_label_add(content, tf_guide_lines[i]);
-		atom_label_wrap_set(line, true);
-		if (i == 0 || i == 4)
-			atom_style(line, "heading");
-	}
-	atom_style(atom_label_add(content, "Keyboard shortcuts"), "heading");
-	const tam_tui_action_t *list[COMMANDS_MAX];
-	size_t count = tam_tui_actions_list(w->actions, TF_VIEW, list, COMMANDS_MAX);
-	for (size_t i = 0; i < count; i++) {
-		char key[64], line[192];
-		if (tam_tui_actions_key(w->actions, TF_VIEW, list[i]->id, key, sizeof key)) {
-			snprintf(line, sizeof line, "%s  %s", key, list[i]->title);
-			atom_label_wrap_set(atom_label_add(content, line), true);
-		}
-	}
-	atom_widget *close = atom_button_add(body, "Close");
-	atom_on(close, ATOM_CLICKED, close_guide, body);
-	atom_dialog_open(body, scroll);
+	atom_guide_open(w->win, &(tam_guide_t){
+		.program = "tam-file", .version = TAM_FILE_VERSION,
+		.context = "Browsing files", .intro = tf_guide_intro,
+		.actions = w->actions, .view = TF_VIEW });
 }
 
 static void face_menu(void *data, bool all)
@@ -1132,6 +1103,7 @@ static void reload_keys(struct tf_window *w)
 		tf_ui_message(w->ui, err, true);
 	else
 		tf_ui_message(w->ui, "Keys reloaded", false);
+	atom_guide_refresh(w->win);
 	make_hints(w);
 }
 
@@ -1604,6 +1576,7 @@ int tf_window_open(struct tf_window *w, atom_widget *win, struct tf_ui *ui,
 	atom_win_prepare_layout_set(win, on_layout, w);
 	atom_win_button_press_set(win, on_button, w);
 	atom_win_key_filter_set(win, key_filter, w);
+	atom_guide_bind(win, face_help, w);
 	w->keys_fd = tam_tui_keys_watch(actions);
 	if (w->keys_fd >= 0)
 		(void)atom_loop_watch(atom_main_loop(), w->keys_fd, ATOM_FD_READ,

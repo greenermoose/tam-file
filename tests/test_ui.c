@@ -307,9 +307,8 @@ int main(void)
 	tf_screen_event(&screen, &(tam_tui_event_t){ .type = TAM_TUI_EVENT_ACTION,
 	                                        .action = "guidance" });
 	settle();
-	check(screen_has("POSIX extended regular expressions"));
-	tf_screen_event(&screen, &(tam_tui_event_t){ .type = TAM_TUI_EVENT_ACTION,
-	                                        .action = "cancel" });
+	check(screen_has("POSIX extended"));
+	tam_tui_dismiss(screen.tui);
 	settle();
 	check(screen_has("Regexp Off"));
 

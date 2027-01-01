@@ -26,9 +26,10 @@ enum {
 	TF_DETAIL_TARGET, TF_DETAIL_FROM, TF_DETAIL_COMPOSTED, TF_DETAIL_STATUS,
 	TF_DETAIL_COUNT
 };
-enum { TF_DETAIL_LABEL_WIDTH = 12, TF_GUIDE_COUNT = 10 };
+enum { TF_DETAIL_LABEL_WIDTH = 12 };
 extern const char *const tf_detail_labels[TF_DETAIL_COUNT];
-extern const char *const tf_guide_lines[TF_GUIDE_COUNT];
+/* The first steps the Guide teaches, one paragraph a line. */
+extern const char tf_guide_intro[];
 struct tf_details {
 	const char *values[TF_DETAIL_COUNT];
 	char size[16], created[32], updated[32], from[PATH_MAX], when[128];

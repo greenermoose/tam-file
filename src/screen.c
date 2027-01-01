@@ -493,61 +493,6 @@ static void draw_status(struct tf_screen *s)
 	tam_tui_status(s->tui, &st);
 }
 
-struct guide_lines {
-	char text[160][192];
-	size_t count;
-};
-
-static size_t guide_count(void *data)
-{
-	return ((struct guide_lines *)data)->count;
-}
-
-static void guide_line(void *data, size_t index, tam_tui_line_t *out)
-{
-	out->text = ((struct guide_lines *)data)->text[index];
-	out->len = TAM_TUI_NUL;
-}
-
-static void guide_add(struct guide_lines *lines, const char *text, int width)
-{
-	size_t limit = width > 1 && width < 192 ? (size_t)width : 191;
-	while (*text && lines->count < sizeof lines->text / sizeof lines->text[0]) {
-		size_t len = strlen(text);
-		size_t count = len < limit ? len : limit;
-		for (size_t split = count; split > 0 && count < len; split--) {
-			if (text[split] == ' ') {
-				count = split;
-				break;
-			}
-		}
-		snprintf(lines->text[lines->count++], 192, "%.*s", (int)count, text);
-		text += count;
-		while (*text == ' ')
-			text++;
-	}
-}
-
-static void draw_guide(struct tf_screen *s, tam_tui_rect_t area)
-{
-	struct guide_lines lines = {0};
-	for (int i = 0; i < TF_GUIDE_COUNT; i++)
-		guide_add(&lines, tf_guide_lines[i], area.cols);
-	guide_add(&lines, "Keyboard shortcuts", area.cols);
-	const tam_tui_action_t *actions[64];
-	size_t count = tam_tui_actions_list(s->actions, TF_VIEW, actions, 64);
-	for (size_t i = 0; i < count; i++) {
-		char key[64], line[192];
-		if (tam_tui_actions_key(s->actions, TF_VIEW, actions[i]->id, key, sizeof key)) {
-			snprintf(line, sizeof line, "%s  %s", key, actions[i]->title);
-			guide_add(&lines, line, area.cols);
-		}
-	}
-	s->guide_count = lines.count;
-	const tam_tui_view_model_t model = { guide_count, guide_line, &lines };
-	tam_tui_view_draw(s->tui, area, &s->guide, &model);
-}
-
 int tf_screen_draw(struct tf_screen *s)
 {
 	struct tf_ui *ui = s->ui;
@@ -555,12 +500,6 @@ int tf_screen_draw(struct tf_screen *s)
 	tam_tui_frame_begin(s->tui);
 	(void)tam_tui_title(s->tui, "tam-file", ui->selected_path);
 	tam_tui_rect_t body = tam_tui_body(s->tui);
-	if (s->guide_open) {
-		draw_guide(s, body);
-		const tam_tui_status_t status = { .left = "Escape closes Guide" };
-		tam_tui_status(s->tui, &status);
-		return tam_tui_frame_end(s->tui);
-	}
 	if (body.rows > 1) {
 		int find_rows = body.rows > 3 ? 2 : 1;
 		tam_tui_rect_t find_row = { body.row, body.col, find_rows, body.cols };
@@ -592,16 +531,6 @@ int tf_screen_draw(struct tf_screen *s)
 void tf_screen_event(struct tf_screen *s, const tam_tui_event_t *ev)
 {
 	struct tf_ui *ui = s->ui;
-	if (s->guide_open) {
-		if (ev->type == TAM_TUI_EVENT_ACTION) {
-			if (strcmp(ev->action, "cancel") == 0 ||
-			    strcmp(ev->action, "guidance") == 0)
-				s->guide_open = false;
-			else
-				(void)tam_tui_view_action(&s->guide, s->guide_count, ev->action);
-		}
-		return;
-	}
 	if (s->find_prompt_open) {
 		if (ev->type == TAM_TUI_EVENT_CHANGE) {
 			tf_ui_set_find(ui, ev->text ? ev->text : "");
@@ -777,8 +706,7 @@ static int face_confirm(void *data, const char *question)
 static void face_help(void *data)
 {
 	struct tf_screen *s = data;
-	s->guide_open = true;
-	s->guide = (tam_tui_view_t){0};
+	(void)tam_tui_help(s->tui);
 }
 
 static void face_menu(void *data, bool all)
@@ -821,6 +749,8 @@ void tf_screen_open(struct tf_screen *s, struct tf_ui *ui, tam_tui_t *tui,
 	};
 	apply_theme(s);
 	tam_tui_use(tui, actions, TF_VIEW);
+	tam_tui_guide_context(tui, "Browsing files",
+		tf_guide_intro);
 	(void)tam_tui_hover(tui, true);
 }
 

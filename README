@@ -94,8 +94,8 @@ just tam-file.ini. Unknown keys, repeated keys and bad values are errors.
 
 BUILD AND TRY
 
-Prerequisites: a C17 compiler, POSIX libc, GNU Make, libtam 0.61.1 or later
-and tam-atom 0.6.38 or later. Opening files needs tam-open 0.3.3 or later,
+Prerequisites: a C17 compiler, POSIX libc, GNU Make, libtam 0.64.0 or later
+and tam-atom 0.6.40 or later. Opening files needs tam-open 0.3.3 or later,
 from tam-stem. From this repository:
 
   make

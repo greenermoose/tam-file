@@ -19,8 +19,8 @@
 #include <tam_ui.h>
 #include <tam_uni.h>
 #include <tam_tty.h>
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 61
-#error "tam-file needs libtam 0.61.1 or later"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 64
+#error "tam-file needs libtam 0.64.0 or later"
 #endif
 #include <sys/epoll.h>
 #include <unistd.h>
